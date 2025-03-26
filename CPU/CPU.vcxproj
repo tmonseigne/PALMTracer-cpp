@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectName>CPU</ProjectName>
+    <ProjectGuid>{604B0055-C378-4945-86A9-DC0EBC014AAF}</ProjectGuid>
+    <RootNamespace>PALM</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <_ProjectFileVersion>10.0.30319.1</_ProjectFileVersion>
+    <IgnoreImportLibrary Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</IgnoreImportLibrary>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</LinkIncremental>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <IncludePath>$(IncludePath)</IncludePath>
+    <LibraryPath>$(LibraryPath)</LibraryPath>
+    <EnableClangTidyCodeAnalysis>true</EnableClangTidyCodeAnalysis>
+    <CodeAnalysisRuleSet>AllRules.ruleset</CodeAnalysisRuleSet>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Midl>
+      <TargetEnvironment>X64</TargetEnvironment>
+    </Midl>
+    <ClCompile>
+      <AdditionalIncludeDirectories>../lib;</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;WIN64;NDEBUG;_WINDOWS;_USRDLL;PALM_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+    </ClCompile>
+    <Link>
+      <OutputFile>../Output/CPU_PALM.dll</OutputFile>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <ModuleDefinitionFile>.\PALM.def</ModuleDefinitionFile>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Windows</SubSystem>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <RandomizedBaseAddress>false</RandomizedBaseAddress>
+      <DataExecutionPrevention>
+      </DataExecutionPrevention>
+      <TargetMachine>MachineX64</TargetMachine>
+      <AdditionalDependencies>$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
+      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\lib\fit\GaussianFit2D.cpp" />
+    <ClCompile Include="..\lib\fit\GaussianFit2D_Sigma.cpp" />
+    <ClCompile Include="..\lib\fit\GaussianFit3D.cpp" />
+    <ClCompile Include="..\lib\fit\GaussianFit3D_Theta.cpp" />
+    <ClCompile Include="..\lib\palm\aTrous.cpp" />
+    <ClCompile Include="..\lib\palm\aTrous2D.cpp" />
+    <ClCompile Include="..\lib\palm\CPALM.cpp" />
+    <ClCompile Include="..\lib\palm\info_2D.cpp" />
+    <ClCompile Include="..\lib\palm\segmentation.cpp" />
+    <ClCompile Include="..\lib\palm\segmentation_2D.cpp" />
+    <ClCompile Include="..\lib\palm\watershed_2D.cpp" />
+    <ClCompile Include="..\lib\tools\arrayType.cpp" />
+    <ClCompile Include="..\lib\tools\BlArray.cpp" />
+    <ClCompile Include="..\lib\tools\FltArray.cpp" />
+    <ClCompile Include="..\lib\tools\operators.cpp" />
+    <ClCompile Include="..\lib\tools\USrtArray.cpp" />
+    <ClCompile Include="PALM.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="PALM.def" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\lib\fit\GaussianFit.h" />
+    <ClInclude Include="..\lib\fit\GaussianFit2D.h" />
+    <ClInclude Include="..\lib\fit\GaussianFit2D_Sigma.h" />
+    <ClInclude Include="..\lib\fit\GaussianFit3D.h" />
+    <ClInclude Include="..\lib\fit\GaussianFit3D_Theta.h" />
+    <ClInclude Include="..\lib\palm\aTrous.h" />
+    <ClInclude Include="..\lib\palm\CPALM.h" />
+    <ClInclude Include="..\lib\palm\info_2D.h" />
+    <ClInclude Include="..\lib\palm\parameters.h" />
+    <ClInclude Include="..\lib\palm\segmentation.h" />
+    <ClInclude Include="..\lib\palm\segmentation_2D.h" />
+    <ClInclude Include="..\lib\tools\allDataLib.h" />
+    <ClInclude Include="..\lib\tools\arrayType.h" />
+    <ClInclude Include="..\lib\tools\BlArray.h" />
+    <ClInclude Include="..\lib\tools\errc.h" />
+    <ClInclude Include="..\lib\tools\FltArray.h" />
+    <ClInclude Include="..\lib\tools\generalParam.h" />
+    <ClInclude Include="..\lib\tools\lists.h" />
+    <ClInclude Include="..\lib\tools\NoError.h" />
+    <ClInclude Include="..\lib\tools\pandore.h" />
+    <ClInclude Include="..\lib\tools\USrtArray.h" />
+    <ClInclude Include="PALM.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>
