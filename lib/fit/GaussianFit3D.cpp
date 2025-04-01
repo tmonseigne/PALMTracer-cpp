@@ -8,11 +8,13 @@
 #define Npar 6 // I0, x0, y0, sigmaX, sigmaY, offset
 
 
-float GaussianFit3D::PSF(const float x, const float y, const float i0, const float x0, const float y0, const float sigmaX, const float sigmaY, const float offset) const { return i0 * exp(-pow(((x - x0) * cos(ANGLE) - (y - y0) * sin(ANGLE)) / sigmaX, 2) - pow(((x - x0) * sin(ANGLE) + (y - y0) * cos(ANGLE)) / sigmaY, 2)) + offset; }
+float GaussianFit3D::deriv1I0(const float x, const float y, const float x0, const float y0, const float sigmaX, const float sigmaY, float offset) const
+{
+	return exp(-pow(((x - x0) * cos(ANGLE) - (y - y0) * sin(ANGLE)) / sigmaX, 2) - pow(((x - x0) * sin(ANGLE) + (y - y0) * cos(ANGLE)) / sigmaY, 2));
+}
 
-float GaussianFit3D::deriv1I0(const float x, const float y, const float x0, const float y0, const float sigmaX, const float sigmaY, float offset) const { return exp(-pow(((x - x0) * cos(ANGLE) - (y - y0) * sin(ANGLE)) / sigmaX, 2) - pow(((x - x0) * sin(ANGLE) + (y - y0) * cos(ANGLE)) / sigmaY, 2)); }
-
-float GaussianFit3D::deriv1x0(const float x, const float y, const float i0, const float x0, const float y0, const float sigmaX, const float sigmaY, float offset) const
+float GaussianFit3D::deriv1x0(const float x, const float y, const float i0, const float x0, const float y0, const float sigmaX, const float sigmaY,
+                              float offset) const
 {
 	const float p = i0 * exp(-pow(((x - x0) * cos(ANGLE) - (y - y0) * sin(ANGLE)) / sigmaX, 2) - pow(
 		                         ((x - x0) * sin(ANGLE) + (y - y0) * cos(ANGLE)) / sigmaY, 2));
@@ -55,7 +57,7 @@ float GaussianFit3D::lm_matx(unsigned int* t/*IN*/, float* p/*IN*/, float* y_dat
 	//float delta_y[Npnt];	
 	float* delta_y = (float*)malloc(Npnt * sizeof(float));
 	for (int elt = 0; elt < Npnt; elt++) {
-		y_hat[elt] = PSF((float)t[elt * 2], (float)t[elt * 2 + 1], p[0], p[1], p[2], p[3], p[4], p[5]);
+		y_hat[elt] = psf((float)t[elt * 2] - p[1], (float)t[elt * 2 + 1] - p[2], p[0], p[3], p[4], ANGLE, p[5]);
 		delta_y[elt] = y_dat[elt] - y_hat[elt];
 	}
 
@@ -265,7 +267,9 @@ void GaussianFit3D::Run(unsigned short* image, unsigned long sizeX, unsigned lon
 				p_try[ii] = std::min(std::max(p_min[ii], p_try[ii]), p_max[ii]);
 			}
 
-			for (int ii = 0; ii < Npnt; ii++) { delta_y[ii] = y_dat[ii] - PSF((float)t[ii * 2], (float)t[ii * 2 + 1], p_try[0], p_try[1], p_try[2], p_try[3], p_try[4], p_try[5]); }
+			for (int ii = 0; ii < Npnt; ii++) {
+				delta_y[ii] = y_dat[ii] - psf((float)t[ii * 2] - p_try[1], (float)t[ii * 2 + 1] - p_try[2], p_try[0], p_try[3], p_try[4], ANGLE, p_try[5]);
+			}
 
 			for (int ii = 0; ii < Npnt; ii++) { inter2[ii] = delta_y[ii] * weight_sq[ii]; } // delta_y .* weight_sq
 

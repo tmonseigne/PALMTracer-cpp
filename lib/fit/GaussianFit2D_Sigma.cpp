@@ -8,9 +8,10 @@
 // CPU version of gaussian fit 2D
 #define Npar 5 // I0, x0, y0, sigma, offset
 
-float GaussianFit2D_Sigma::PSF(const float x, const float y, const float i0, const float x0, const float y0, const float sigma, const float offset) { return i0 * exp((-pow(x - x0, 2) - pow(y - y0, 2)) / (2 * pow(sigma, 2))) + offset; }
-
-float GaussianFit2D_Sigma::deriv1I0(const float x, const float y, const float x0, const float y0, const float sigma) { return exp((-pow(x - x0, 2) - pow(y - y0, 2)) / (2 * pow(sigma, 2))); }
+float GaussianFit2D_Sigma::deriv1I0(const float x, const float y, const float x0, const float y0, const float sigma)
+{
+	return exp((-pow(x - x0, 2) - pow(y - y0, 2)) / (2 * pow(sigma, 2)));
+}
 
 float GaussianFit2D_Sigma::deriv1x0(const float x, const float y, const float i0, const float x0, const float y0, const float sigma)
 {
@@ -35,7 +36,7 @@ float GaussianFit2D_Sigma::lm_matx(unsigned int* t/*IN*/, float* p/*IN*/, float*
 {
 	float* delta_y = (float*)malloc(Npnt * sizeof(float));
 	for (int elt = 0; elt < Npnt; elt++) {
-		y_hat[elt] = PSF((float)t[elt * 2], (float)t[elt * 2 + 1], p[0], p[1], p[2], p[3], p[4]);
+		y_hat[elt] = psf((float)t[elt * 2] - p[1], (float)t[elt * 2 + 1] - p[2], p[0], p[3], p[4]);
 		delta_y[elt] = y_dat[elt] - y_hat[elt];
 	}
 
@@ -243,7 +244,9 @@ void GaussianFit2D_Sigma::Run(unsigned short* image, unsigned long sizeX, unsign
 				p_try[ii] = std::min(std::max(p_min[ii], p_try[ii]), p_max[ii]);
 			}
 
-			for (int ii = 0; ii < Npnt; ii++) { delta_y[ii] = y_dat[ii] - PSF((float)t[ii * 2], (float)t[ii * 2 + 1], p_try[0], p_try[1], p_try[2], p_try[3], p_try[4]); }
+			for (int ii = 0; ii < Npnt; ii++) {
+				delta_y[ii] = y_dat[ii] - psf((float)t[ii * 2] - p_try[1], (float)t[ii * 2 + 1] - p_try[2], p_try[0], p_try[3], p_try[4]);
+			}
 
 			for (int ii = 0; ii < Npnt; ii++) { inter2[ii] = delta_y[ii] * weight_sq[ii]; } // delta_y .* weight_sq
 
