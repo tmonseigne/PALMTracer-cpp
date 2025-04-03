@@ -3,7 +3,7 @@
 #include "GaussianFit.h"
 
 
-class GaussianFit2D : GaussianFit
+class GaussianFit2D final : GaussianFit
 {
 public:
 	static constexpr unsigned short N_PARAM = 4; // I0, x0, y0, offset
@@ -20,8 +20,8 @@ public:
 		nParam2_ = N_PARAM2;
 	}
 
-	void Run(unsigned short* image, unsigned long sizeX, unsigned long sizeY, float& x0, float& y0, float& I0, float& sigmaX, float& offset, float& RSS,
-	         int iterNum, unsigned short size);
+	void Run(const unsigned short* image, unsigned long sizeX, unsigned long sizeY, float& x, float& y, float& intensity,
+	         float& sigma, float& offset, float& rss, int iterNum, unsigned short roi);
 
 protected:
 	void initP(float x, float y);

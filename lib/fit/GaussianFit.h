@@ -33,6 +33,6 @@ protected:
 
 	void inverse(float* in, float* out) const;
 
-	void preComputeFit(float& min, float& max, const unsigned short* image, unsigned long width, unsigned int x, unsigned int y,
-	                   std::vector<float>& dat, std::vector<float>& weight, std::vector<unsigned int>& t, unsigned short roi) const;
+	static void preComputeFit(float& min, float& max, const unsigned short* image, unsigned long width, unsigned int x, unsigned int y,
+	                          std::vector<float>& dat, std::vector<float>& weight, std::vector<unsigned int>& t, unsigned short roi);
 };
