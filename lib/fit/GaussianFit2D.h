@@ -1,24 +1,30 @@
 #pragma once
+#include <array>
 #include "GaussianFit.h"
 
 
-class GaussianFit2D : GaussianFit
+class GaussianFit2D final : GaussianFit
 {
-private:
-	float PSF(float x, float y, float i0, float x0, float y0, float offset) const;
-	float deriv1I0(float x, float y, float x0, float y0) const;
-	float deriv1x0(float x, float y, float i0, float x0, float y0) const;
-	float deriv1y0(float x, float y, float I0, float x0, float y0) const;
-	float lm_matx(unsigned int* t/*IN*/, float* p/*IN*/, float* y_dat/*IN*/, float* weight_sq/*IN*/, float* alpha/*OUT*/, float* beta/*OUT*/, float* y_hat/*OUT*/) override;
-	void inverse(float* MM, float* Minv) override;
+public:
+	static constexpr size_t N_PARAM = 4; // I0, x0, y0, offset
+	static constexpr size_t N_PARAM2 = N_PARAM * N_PARAM;
 
-public :
-	unsigned short dimFit;
-	unsigned short Npnt;
-	float ref;
-	float sigma;
+	std::array<double, N_PARAM> pMin_, p_, pMax_; // Possible maintenant
 
-	GaussianFit2D() : dimFit(0), Npnt(0), ref(0), sigma(0) {}
+	double sigma_;
 
-	void Run(unsigned short* image, unsigned long sizeX, unsigned long sizeY, float& x0, float& y0, float& I0, float& sigmaX, float& offset, float& RSS, int iterNum, unsigned short size);
+	GaussianFit2D()
+		: pMin_(), p_(), pMax_(), sigma_(0)
+	{
+		nParam_ = N_PARAM;
+		nParam2_ = N_PARAM2;
+	}
+
+	void Run(const unsigned short* image, size_t sizeX, size_t sizeY, double& x, double& y, double& intensity,
+	         double& sigma, double& offset, double& rss, size_t iterNum, size_t roi);
+
+protected:
+	void initP(double x, double y);
+	double lm_matx(const std::vector<size_t>& t, const double* p, const std::vector<double>& dat, const std::vector<double>& weight,
+	               double* alpha, double* beta, std::vector<double>& hat) override;
 };

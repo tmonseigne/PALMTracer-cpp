@@ -1,331 +1,131 @@
 #include "GaussianFit2D.h"
+
 #include <algorithm>
-#include <cfloat>
+#include <array>
 #include <cmath>
 #include <cstdlib>
-#include <ctime>
+#include <iostream>
+#include <numeric>
+#include <ranges>
 
-// CPU version of gaussian fit 2D
-#define Npar 4 // I0, x0, y0, offset
-
-float GaussianFit2D::PSF(const float x, const float y, const float i0, const float x0, const float y0, const float offset) const { return i0 * exp((-pow(x - x0, 2) - pow(y - y0, 2)) / (2 * pow(sigma, 2))) + offset; }
-
-float GaussianFit2D::deriv1I0(const float x, const float y, const float x0, const float y0) const { return exp((-pow(x - x0, 2) - pow(y - y0, 2)) / (2 * pow(sigma, 2))); }
-
-float GaussianFit2D::deriv1x0(const float x, const float y, const float i0, const float x0, const float y0) const
+double GaussianFit2D::lm_matx(const std::vector<size_t>& t, const double* p, const std::vector<double>& dat, const std::vector<double>& weight,
+                              double* alpha, double* beta, std::vector<double>& hat)
 {
-	const float p = i0 * exp((-pow(x - x0, 2) - pow(y - y0, 2)) / (2 * pow(sigma, 2)));
-	return p * ((x - x0) / pow(sigma, 2));
-}
-
-float GaussianFit2D::deriv1y0(const float x, const float y, const float I0, const float x0, const float y0) const
-{
-	const float p = I0 * exp((-pow(x - x0, 2) - pow(y - y0, 2)) / (2 * pow(sigma, 2)));
-	return p * ((y - y0) / pow(sigma, 2));
-}
-
-float GaussianFit2D::lm_matx(unsigned int* t/*IN*/, float* p/*IN*/, float* y_dat/*IN*/, float* weight_sq/*IN*/, float* alpha/*OUT*/, float* beta/*OUT*/,
-                             float* y_hat/*OUT*/)
-{
-	float* delta_y = (float*)malloc(Npnt * sizeof(float));
-	for (int elt = 0; elt < Npnt; elt++) {
-		y_hat[elt] = PSF((float)t[elt * 2], (float)t[elt * 2 + 1], p[0], p[1], p[2], p[3]);
-		delta_y[elt] = y_dat[elt] - y_hat[elt];
+	std::vector<double> delta(n_);
+	for (size_t i = 0; i < n_; ++i) {
+		hat[i] = psf(static_cast<double>(t[i * 2]) - p[1], static_cast<double>(t[i * 2 + 1]) - p[2], p[0], sigma_, p[3]);
+		delta[i] = dat[i] - hat[i];
 	}
 
 	// Computing Jacobian matrix (dydp)
-	float* dydp = (float*)malloc(Npnt * Npar * sizeof(float));
-	for (int elt = 0; elt < Npnt; elt++) {
-		dydp[0 + elt * Npar] = deriv1I0((float)t[elt * 2], (float)t[elt * 2 + 1], p[1], p[2]);       // I0
-		dydp[1 + elt * Npar] = deriv1x0((float)t[elt * 2], (float)t[elt * 2 + 1], p[0], p[1], p[2]); // x0
-		dydp[2 + elt * Npar] = deriv1y0((float)t[elt * 2], (float)t[elt * 2 + 1], p[0], p[1], p[2]); // y0
-		dydp[3 + elt * Npar] = 1;                                                                    // offset
+	std::vector<double> dydp(n_ * nParam_);
+	for (size_t i = 0; i < n_; ++i) {
+		deriv(&dydp[i * nParam_], static_cast<double>(t[i * 2]) - p[1], static_cast<double>(t[i * 2 + 1]) - p[2], p[0], sigma_, false);
 	}
 
-	float* inter = (float*)malloc(Npar * Npnt * sizeof(float));
-	for (int elt = 0; elt < Npnt; elt++) { for (int i = 0; i < Npar; i++) { inter[elt * Npar + i] = weight_sq[elt] * dydp[elt * Npar + i]; } }
-
-	// Computing alpha (A vérifier)
-	for (int j = 0; j < Npar; j++) {
-		for (int i = 0; i < Npar; i++) {
-			alpha[Npar * j + i] = 0;
-			for (int cursor = 0; cursor < Npnt; cursor++) { alpha[Npar * j + i] += dydp[cursor * Npar + j] * inter[cursor * Npar + i]; }
-			// dydp' * inter : dydp'[i*Npnt + cursor]
-		}
-	}
-
-	// Computing beta
-	float* inter1 = (float*)malloc(Npnt * sizeof(float));
-	for (int elt = 0; elt < Npnt; elt++) { inter1[elt] = weight_sq[elt] * delta_y[elt]; }
-
-	for (int j = 0; j < Npar; j++) {
-		beta[j] = 0;
-		for (int cursor = 0; cursor < Npnt; cursor++) { beta[j] += dydp[cursor * Npar + j] * inter1[cursor]; } // dydp' * inter : dydp'[j*Npnt + cursor]
-	}
-
-	// Computing Chi_sq
-	float Chi_sq = 0.;
-	for (int elt = 0; elt < Npnt; elt++) { Chi_sq += delta_y[elt] * inter1[elt]; }
-
-	// cleanup memory
-	free(delta_y);
-	free(dydp);
-	free(inter);
-	free(inter1);
-
-	return Chi_sq;
+	return chi2(alpha, beta, dydp, weight, delta);
 }
 
-void GaussianFit2D::inverse(float* MM, float* Minv)
+void GaussianFit2D::initP(const double x, const double y)
 {
-	float M1[Npar * Npar];
-
-	// Copy MM to M1
-	for (int i = 0; i < Npar * Npar; i++) { M1[i] = MM[i]; }
-
-	// Initializatiion of identity matrix
-	float Mi1[Npar * Npar];
-	for (int i = 0; i < Npar * Npar; i++) { Mi1[i] = 0.; }
-	Mi1[0 * Npar + 0] = 1;
-	Mi1[1 * Npar + 1] = 1;
-	Mi1[2 * Npar + 2] = 1;
-	Mi1[3 * Npar + 3] = 1;
-
-	// Copy Mi1 to Minv
-	for (int i = 0; i < Npar * Npar; i++) { Minv[i] = Mi1[i]; }
-
-	for (int i = 0; i < Npar; i++) {
-		for (int j = 0; j < Npar; j++) {
-			M1[i * Npar + j] = MM[i * Npar + j] / MM[i * Npar + i];
-			Mi1[i * Npar + j] = Minv[i * Npar + j] / MM[i * Npar + i];
-		}
-
-		// Copy M1 to MM
-		for (int index = 0; index < Npar * Npar; index++) { MM[index] = M1[index]; }
-
-		// Copy Mi1 to Minv
-		for (int index = 0; index < Npar * Npar; index++) { Minv[index] = Mi1[index]; }
-
-		for (int k = 0; k < Npar; k++) { // mise zéros de la colonne
-			if (k != i) {
-				for (int j = 0; j < Npar; j++) {
-					M1[k * Npar + j] = MM[k * Npar + j] - MM[i * Npar + j] * MM[k * Npar + i];
-					Mi1[k * Npar + j] = Minv[k * Npar + j] - Minv[i * Npar + j] * MM[k * Npar + i];
-				}
-			}
-		}
-
-		// Copy M1 to MM
-		for (int index = 0; index < Npar * Npar; index++) { MM[index] = M1[index]; }
-
-		// Copy Mi1 to Minv
-		for (int index = 0; index < Npar * Npar; index++) { Minv[index] = Mi1[index]; }
-	}
+	pMin_ = {0, x - 1, y - 1, 0};
+	p_ = {1000, x, y, 1000};
+	pMax_ = {65535, x + 1, y + 1, 65535};
 }
 
 
-void GaussianFit2D::Run(unsigned short* image, unsigned long sizeX, unsigned long sizeY, float& x0, float& y0, float& I0, float& sigmaX, float& offset,
-                        float& RSS, int iterNum, unsigned short size)
+void GaussianFit2D::Run(const unsigned short* image, const size_t sizeX, const size_t sizeY,
+                        double& x, double& y, double& intensity, double& sigma, double& offset,
+                        double& rss, const size_t iterNum, size_t roi)
 {
-	if (size % 2 == 0) {
-		size--; // Not present in GPU original file why ?
-	}
+	if (roi % 2 == 0) { roi--; } // Not present in GPU original file why ?
+	n_ = roi * roi;
+	sigma_ = sigma;
 
-	dimFit = size;
-	Npnt = dimFit * dimFit;
-	ref = dimFit / 2;
-	sigma = sigmaX;
+	const size_t Half = roi / 2, Ux = static_cast<size_t>(x), Uy = static_cast<size_t>(y);
+	if (Half <= Ux && Ux <= sizeX - Half - 1 && Half <= Uy && Uy <= sizeY - Half - 1) {
+		initP(x, y);
 
-	float X2;
+		// Création des variables
+		double lambda = LAMBDA_0;
 
-	if (x0 >= (int)ref && x0 <= sizeX - (int)ref - 1 && y0 >= (int)ref && y0 <= sizeY - (int)ref - 1) {
-		// for real data
-		float p_min[Npar] = {0., x0 - 1, y0 - 1, 0.};
-		float p[Npar] = {1000., x0, y0, 1000.};
-		float p_max[Npar] = {65535., x0 + 1, y0 + 1, 65535.};
+		std::array<double, N_PARAM2> alpha, alphaR, alphaRi;
+		std::array<double, N_PARAM> beta, beta_l_deltaP, p_try, deltaP;
+		std::vector<double> dat(n_), hat(n_), weight(n_), deltaY(n_), deltaY_w(n_);
+		std::vector<size_t> t(2 * n_);
 
-		float* y_dat = (float*)malloc(Npnt * sizeof(float));
-		float* weight = (float*)malloc(Npnt * sizeof(float));
-		float* weight_sq = (float*)malloc(Npnt * sizeof(float));
-		unsigned int* t = (unsigned int*)malloc(2 * Npnt * sizeof(unsigned int));
+		// Initialization of dat & t (A vérifier)
+		double minI, maxI; // Not present in GPU original file why ?
+		preComputeFit(minI, maxI, image, sizeX, static_cast<int>(x), static_cast<int>(y), dat, weight, t, roi);
+		p_[0] = maxI - minI; // Not present in GPU original file why ?
+		p_[3] = minI;        // Not present in GPU original file why ?
 
-		// Initialization of y_dat & t (A vérifier)
-		float max_intensity = -70000; // Not present in GPU original file why ?
-		float min_intensity = +70000; // Not present in GPU original file why ?
-		for (int jj = -dimFit / 2; jj <= dimFit / 2; jj++) {
-			for (int ii = -dimFit / 2; ii <= dimFit / 2; ii++) {
-				y_dat[ii + dimFit / 2 + (jj + dimFit / 2) * dimFit] = (float)image[(int)x0 + ii + ((int)y0 + jj) * sizeX];
-				t[(ii + dimFit / 2 + (jj + dimFit / 2) * dimFit) * 2] = (int)x0 + ii;
-				t[(ii + dimFit / 2 + (jj + dimFit / 2) * dimFit) * 2 + 1] = (int)y0 + jj;
+		double x2 = lm_matx(t, p_.data(), dat, weight, alpha.data(), beta.data(), hat);
+		double x2_old = x2;
 
-				max_intensity = std::max(max_intensity, y_dat[ii + dimFit / 2 + (jj + dimFit / 2) * dimFit]); // Not present in GPU original file why ?
-				min_intensity = std::min(min_intensity, y_dat[ii + dimFit / 2 + (jj + dimFit / 2) * dimFit]); // Not present in GPU original file why ?
-			}
-		}
+		// Trouver la valeur absolue maximale
+		double m = std::ranges::max(std::views::transform(beta, [](const double b) { return std::abs(b); }));
 
-		p[0] = max_intensity - min_intensity; // Not present in GPU original file why ?
-		p[3] = min_intensity;                 // Not present in GPU original file why ?
+		bool stop = false;
+		if (m < EPSILON_1) { stop = true; }
 
-		for (int ii = 0; ii < Npnt; ii++) {
-			weight[ii] = 1/*sqrt((Npnt-Npar+1) / (y_dat[ii]*y_dat[ii]))*/;
-			weight_sq[ii] = pow(weight[ii], 2);
-		}
-
-		constexpr float epsilon_1 = 1e-6;
-		constexpr float epsilon_2 = 1e-6;
-		constexpr float epsilon_3 = 1e-5;
-		constexpr float epsilon_4 = 1e-2;
-		constexpr float lambda_0 = 1e-2;
-		constexpr float lambda_UP_fac = 11;
-		constexpr float lambda_DN_fac = 9;
-
-		float lambda;
-
-		float alpha[Npar * Npar];
-		float beta[Npar];
-		//float y_hat[Npnt];
-		float* y_hat = (float*)malloc(Npnt * sizeof(float));
-
-		//float X2;
-		float X2_old;
-		X2 = lm_matx(t/*IN*/, p/*IN*/, y_dat/*IN*/, weight_sq/*IN*/, alpha/*OUT*/, beta/*OUT*/, y_hat/*OUT*/);
-
-		float max_ = 0;
-		for (int ii = 0; ii < Npar; ii++) { max_ = std::max(max_, abs(beta[ii])); }
-
-		unsigned int stop = 0;
-		if (max_ < epsilon_1) { stop = 1; }
-
-		lambda = lambda_0;
-		X2_old = X2;
-
-		unsigned short iteration = 0;
-
-		float inter[Npar * Npar];
-		float inter1[Npar * Npar];
-		//float inter2[Npnt];
-		float* inter2 = (float*)malloc(Npnt * sizeof(float));
-		float inter3[Npar];
-
-		float p_try[Npar];
-		//float delta_y[Npnt];
-		float* delta_y = (float*)malloc(Npnt * sizeof(float));
-		float X2_try;
-		float m;
-		float rho;
-
-		while (stop == 0 && iteration < iterNum) // Main Loop
-		{
+		size_t iteration = 0;
+		while (!stop) { // Main Loop
 			iteration++;
-			float delta_p[Npar] = {0, 0, 0, 0};
+			deltaP.fill(0.0);
 
-			// Copy alpha to inter
-			for (int ii = 0; ii < Npar * Npar; ii++) { inter[ii] = alpha[ii]; }
+			std::copy_n(alpha.begin(), nParam2_, alphaR.begin()); // Copy du alpha
+			for (size_t i = 0; i < nParam_; ++i) { alphaR[i * nParam_ + i] += lambda * alpha[i * nParam_ + i]; }
+			inverse(alphaR.data(), alphaRi.data());
 
-			inter[0 * Npar + 0] += lambda * alpha[0 * Npar + 0];
-			inter[1 * Npar + 1] += lambda * alpha[1 * Npar + 1];
-			inter[2 * Npar + 2] += lambda * alpha[2 * Npar + 2];
-			inter[3 * Npar + 3] += lambda * alpha[3 * Npar + 3];
+			for (size_t i = 0; i < nParam_; ++i) { for (size_t j = 0; j < nParam_; ++j) { deltaP[i] += alphaRi[i * nParam_ + j] * beta[j]; } }
 
-			inverse(inter, inter1);
-
-			for (int ii = 0; ii < Npar; ii++) { for (int cursor = 0; cursor < Npar; cursor++) { delta_p[ii] += inter1[ii * Npar + cursor] * beta[cursor]; } }
-
-			for (int ii = 0; ii < Npar; ii++) {
-				p_try[ii] = p[ii] + delta_p[ii];
-				p_try[ii] = std::min(std::max(p_min[ii], p_try[ii]), p_max[ii]);
+			for (size_t i = 0; i < nParam_; ++i) {
+				p_try[i] = p_[i] + deltaP[i];
+				p_try[i] = std::min(std::max(pMin_[i], p_try[i]), pMax_[i]);
 			}
 
-			for (int ii = 0; ii < Npnt; ii++) { delta_y[ii] = y_dat[ii] - PSF((float)t[ii * 2], (float)t[ii * 2 + 1], p_try[0], p_try[1], p_try[2], p_try[3]); }
+			for (size_t i = 0; i < n_; ++i) {
+				deltaY[i] = dat[i] - psf(static_cast<double>(t[i * 2]) - p_try[1], static_cast<double>(t[i * 2 + 1]) - p_try[2], p_try[0], sigma_, p_try[3]);
+			}
 
-			for (int ii = 0; ii < Npnt; ii++) { inter2[ii] = delta_y[ii] * weight_sq[ii]; } // delta_y .* weight_sq
+			// deltaY .* weight
+			std::ranges::transform(deltaY, weight, deltaY_w.begin(), std::multiplies<>());
+			const double X2_Try = std::transform_reduce(deltaY.begin(), deltaY.end(), deltaY_w.begin(), 0.0, std::plus<double>(), std::multiplies<double>());
 
-			X2_try = 0;
-			for (int ii = 0; ii < Npnt; ii++) { X2_try += delta_y[ii] * inter2[ii]; }
+			// lambda * deltaP + beta
+			std::ranges::transform(deltaP, beta, beta_l_deltaP.begin(), [lambda](const double d, const double b) { return lambda * d + b; });
 
-			for (int ii = 0; ii < Npar; ii++) { inter3[ii] = lambda * delta_p[ii] + beta[ii]; } // lambda * delta_p + beta
+			m = std::inner_product(deltaP.begin(), deltaP.end(), beta_l_deltaP.begin(), 0.0);
+
+			if ((x2 - X2_Try) / (2 * m) > EPSILON_4) { // it IS significantly better
+				x2_old = x2;
+				std::copy_n(p_try.begin(), nParam_, p_.begin()); // accept p_try
+
+				x2 = lm_matx(t, p_.data(), dat, weight, alpha.data(), beta.data(), hat);
+				lambda = std::max(lambda / LAMBDA_DN_FAC, LAMBDA_EPSILON_MIN);
+			}
+			else {           // it IS NOT better
+				x2 = x2_old; // do not accept a_try
+				lambda = std::min(lambda * LAMBDA_UP_FAC, LAMBDA_EPSILON_MAX);
+			}
 
 			m = 0;
-			for (int ii = 0; ii < Npar; ii++) { m += delta_p[ii] * inter3[ii]; }
-			m *= 2;
+			for (size_t i = 0; i < nParam_; ++i) { m = std::max(m, abs(deltaP[i] / p_[i])); }
 
-			rho = (X2 - X2_try) / m;
+			if (m < EPSILON_2 && iteration > 2) { stop = true; }
+			if (x2 / static_cast<double>(n_) < EPSILON_3 && iteration > 2) { stop = true; }
 
-			if (rho > epsilon_4) // it IS significantly better
-			{
-				X2_old = X2;
-				for (int ii = 0; ii < Npar; ii++) { p[ii] = p_try[ii]; } // accept p_try
+			m = std::ranges::max(std::views::transform(beta, [](const double b) { return std::abs(b); }));
 
-				X2 = lm_matx(t/*IN*/, p/*IN*/, y_dat/*IN*/, weight_sq/*IN*/, alpha/*OUT*/, beta/*OUT*/, y_hat/*OUT*/);
-
-				lambda = std::max(lambda / lambda_DN_fac, 1.e-7f);
-			}
-			else // it IS NOT better
-			{
-				X2 = X2_old; // do not accept a_try
-				lambda = std::min(lambda * lambda_UP_fac, 1.e7f);
-			}
-
-			max_ = 0;
-			for (int ii = 0; ii < Npar; ii++) { max_ = std::max(max_, abs(delta_p[ii] / p[ii])); }
-
-			if (max_ < epsilon_2 && iteration > 2) { stop = 1; }
-
-			if (X2 / Npnt < epsilon_3 && iteration > 2) { stop = 1; }
-
-			max_ = 0;
-			for (int ii = 0; ii < Npar; ii++) { max_ = std::max(max_, abs(beta[ii])); }
-
-			if (max_ < epsilon_1 && iteration > 2) { stop = 1; }
-
-			if (iteration == iterNum) { stop = 1; }
+			if (m < EPSILON_1 && iteration > 2) { stop = true; }
+			if (iteration >= iterNum) { stop = true; }
 		}
 
-		// Computing statistics
-
-		// computing "y_dat" mean & "y_hat" mean
-		float y_dat_mean = 0.;
-		float y_hat_mean = 0.;
-		for (int ii = 0; ii < Npnt; ii++) {
-			y_dat_mean += y_dat[ii];
-			y_hat_mean += y_hat[ii];
-		}
-		y_dat_mean /= Npnt;
-		y_hat_mean /= Npnt;
-
-		// computing 't1' & 't2' & 't3'
-		float t1 = 0.;
-		float t2 = 0.;
-		float t3 = 0.;
-		float diff_hat, diff_dat;
-
-		for (int ii = 0; ii < Npnt; ii++) {
-			diff_dat = y_dat[ii] - y_dat_mean;
-			diff_hat = y_hat[ii] - y_hat_mean;
-			t1 += diff_dat * diff_hat;
-			t2 += diff_dat * diff_dat;
-			t3 += diff_hat * diff_hat;
-		}
-		t2 = sqrt(t2);
-		t3 = sqrt(t3);
-
-		// computing 'R_sq'
-		float R_sq = pow(t1 / (t2 * t3), 2);
-
-		x0 = p[1];
-		y0 = p[2];
-		I0 = p[0];
-		offset = p[3];
-		if (_isnan(R_sq)) { RSS = static_cast<float>(0); }
-		else { RSS = R_sq; }
-
-		// cleanup memory
-		free(y_dat);
-		free(weight);
-		free(weight_sq);
-		free(t);
-		free(y_hat);
-		free(inter2);
-		free(delta_y);
+		x = p_[1];
+		y = p_[2];
+		intensity = p_[0];
+		offset = p_[3];
+		rss = computeRSS(dat, hat);
 	}
 }
