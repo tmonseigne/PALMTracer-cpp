@@ -5,7 +5,7 @@
 #include "tools/NoError.h"
 
 
-size_t twoToThe(const size_t val)
+size_t TwoToThe(const size_t val)
 {
 	if (val == 0) { return 1; }           // 2^0 = 1
 	return static_cast<size_t>(1) << val; // 1 décalé à gauche de 'val' bits
@@ -31,13 +31,12 @@ int ATrous::testSizes2D(bool* planesToUse, size_t& nbPlane) const
 
 
 	if (nbPlane < 2) { return W_SIZE_ERR; }
-	long sizeWavelet = twoToThe(nbPlane + 1);
+	size_t sizeWavelet = TwoToThe(nbPlane + 1);
 	while (height_ <= sizeWavelet || width_ <= sizeWavelet) {
 		nbPlane--;
-		sizeWavelet = twoToThe(nbPlane + 1);
+		sizeWavelet = TwoToThe(nbPlane + 1);
 	}
-
-	return nbPlane;
+	return static_cast<int>(nbPlane);
 }
 
 
@@ -104,9 +103,7 @@ void ATrous::b3SplineFiltering2D(const std::vector<double>& in, std::vector<doub
 	constexpr double CoeffH0 = 3. / 8.;
 	constexpr double CoeffH1 = 1. / 4.;
 	constexpr double CoeffH2 = 1. / 16.;
-
-	const size_t Step = twoToThe(plane);
-
+	const size_t Step = TwoToThe(plane);
 
 	//convolution in Y axe
 	for (i = 0; i < height_; ++i) {
@@ -202,5 +199,6 @@ int ATrous::ATrousDecomposition2D(const unsigned short* image, const size_t heig
 		//	waveletPlanes[x+1][*]=waveletPlanes[x+1][*]-waveletPlanes[x+2][*]
 		for (size_t j = 0; j < size_; ++j) { wDecomp_[i][j] -= wDecomp_[i + 1][j]; }
 	}
+
 	return static_cast<int>(nbPlane);
 }
