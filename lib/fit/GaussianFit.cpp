@@ -76,7 +76,7 @@ double GaussianFit::chi2(double* alpha, double* beta, const std::vector<double>&
 	for (size_t i = 0; i < nParam_; ++i) {
 		for (size_t j = 0; j < nParam_; ++j) {
 			alpha[nParam_ * i + j] = 0;
-			for (size_t k = 0; k < n_; k++) { alpha[nParam_ * i + j] += dydp[k * nParam_ + i] * tmp[k * nParam_ + j]; }
+			for (size_t k = 0; k < n_; ++k) { alpha[nParam_ * i + j] += dydp[k * nParam_ + i] * tmp[k * nParam_ + j]; }
 		}
 	}
 

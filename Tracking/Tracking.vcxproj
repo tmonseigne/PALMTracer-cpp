@@ -59,17 +59,12 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="..\lib\palm\info_2D.h" />
-    <ClInclude Include="..\lib\palm\info_3D.h" />
+    <ClInclude Include="..\lib\Constants.hpp" />
+    <ClInclude Include="..\lib\palm\Info2D.h" />
+    <ClInclude Include="..\lib\palm\Info3D.h" />
     <ClInclude Include="..\lib\tools\allDataLib.h" />
     <ClInclude Include="..\lib\tools\arrayType.h" />
-    <ClInclude Include="..\lib\tools\BlArray.h" />
-    <ClInclude Include="..\lib\tools\errc.h" />
     <ClInclude Include="..\lib\tools\FltArray.h" />
-    <ClInclude Include="..\lib\tools\generalParam.h" />
-    <ClInclude Include="..\lib\tools\lists.h" />
-    <ClInclude Include="..\lib\tools\NoError.h" />
-    <ClInclude Include="..\lib\tools\pandore.h" />
     <ClInclude Include="..\lib\tools\USrtArray.h" />
     <ClInclude Include="..\lib\tracking\chain_neighbor.h" />
     <ClInclude Include="..\lib\tracking\closerNeighbors\nodes_closer_neighbors.h" />
@@ -87,10 +82,7 @@
     <ClInclude Include="Tracking.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\lib\palm\info_2D.cpp" />
-    <ClCompile Include="..\lib\palm\info_3D.cpp" />
     <ClCompile Include="..\lib\tools\arrayType.cpp" />
-    <ClCompile Include="..\lib\tools\BlArray.cpp" />
     <ClCompile Include="..\lib\tools\FltArray.cpp" />
     <ClCompile Include="..\lib\tools\operators.cpp" />
     <ClCompile Include="..\lib\tools\USrtArray.cpp" />

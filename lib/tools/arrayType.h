@@ -13,7 +13,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
-#include "tools/generalParam.h"
 
 
 #ifndef _HEADER_FILE_
@@ -86,7 +85,6 @@ public:
 	ArrayType& operator+=(double val);
 	ArrayType& operator+=(const USrtArray& arrayType);
 	ArrayType& operator+=(const FltArray& arrayType);
-	ArrayType& operator+=(const BlArray& arrayType);
 #endif
 
 
@@ -116,7 +114,6 @@ public:
 	ArrayType& operator*=(double val);
 	ArrayType& operator*=(const USrtArray& arrayType);
 	ArrayType& operator*=(const FltArray& arrayType);
-	ArrayType& operator*=(const BlArray& arrayType);
 #endif
 
 	//**************		/=		*********************=
@@ -142,10 +139,8 @@ public:
 	ArrayType& operator=(unsigned long val);
 	ArrayType& operator=(float val);
 	ArrayType& operator=(double val);
-	ArrayType& operator=(bool val);
 	ArrayType& operator=(const USrtArray& arrayType);
 	ArrayType& operator=(const FltArray& arrayType);
-	ArrayType& operator=(const BlArray& arrayType);
 
 #ifndef BOOL_TYPE
 	ArrayType& operator++();

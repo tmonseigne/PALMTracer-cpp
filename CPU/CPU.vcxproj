@@ -50,11 +50,12 @@
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
       <LanguageStandard>stdcpp20</LanguageStandard>
+      <OpenMPSupport>true</OpenMPSupport>
     </ClCompile>
     <Link>
       <OutputFile>../Output/CPU_PALM.dll</OutputFile>
       <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <ModuleDefinitionFile>.\PALM.def</ModuleDefinitionFile>
+      <ModuleDefinitionFile>.\CPU_PALM.def</ModuleDefinitionFile>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Windows</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
@@ -65,6 +66,7 @@
       <TargetMachine>MachineX64</TargetMachine>
       <AdditionalDependencies>$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
       <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+      <LargeAddressAware>true</LargeAddressAware>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -73,46 +75,25 @@
     <ClCompile Include="..\lib\fit\GaussianFit2D_Sigma.cpp" />
     <ClCompile Include="..\lib\fit\GaussianFit3D.cpp" />
     <ClCompile Include="..\lib\fit\GaussianFit3D_Theta.cpp" />
-    <ClCompile Include="..\lib\palm\aTrous.cpp" />
-    <ClCompile Include="..\lib\palm\aTrous2D.cpp" />
-    <ClCompile Include="..\lib\palm\CPALM.cpp" />
-    <ClCompile Include="..\lib\palm\info_2D.cpp" />
-    <ClCompile Include="..\lib\palm\segmentation.cpp" />
-    <ClCompile Include="..\lib\palm\segmentation_2D.cpp" />
-    <ClCompile Include="..\lib\palm\watershed_2D.cpp" />
-    <ClCompile Include="..\lib\tools\arrayType.cpp" />
-    <ClCompile Include="..\lib\tools\BlArray.cpp" />
-    <ClCompile Include="..\lib\tools\FltArray.cpp" />
-    <ClCompile Include="..\lib\tools\operators.cpp" />
-    <ClCompile Include="..\lib\tools\USrtArray.cpp" />
-    <ClCompile Include="PALM.cpp" />
+    <ClCompile Include="..\lib\palm\ATrous.cpp" />
+    <ClCompile Include="..\lib\palm\Palm.cpp" />
+    <ClCompile Include="..\lib\palm\Segmentation2D.cpp" />
+    <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="PALM.def" />
+    <None Include="CPU_PALM.def" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\lib\Constants.hpp" />
     <ClInclude Include="..\lib\fit\GaussianFit.h" />
     <ClInclude Include="..\lib\fit\GaussianFit2D.h" />
     <ClInclude Include="..\lib\fit\GaussianFit2D_Sigma.h" />
     <ClInclude Include="..\lib\fit\GaussianFit3D.h" />
     <ClInclude Include="..\lib\fit\GaussianFit3D_Theta.h" />
-    <ClInclude Include="..\lib\palm\aTrous.h" />
-    <ClInclude Include="..\lib\palm\CPALM.h" />
-    <ClInclude Include="..\lib\palm\info_2D.h" />
-    <ClInclude Include="..\lib\palm\parameters.h" />
-    <ClInclude Include="..\lib\palm\segmentation.h" />
-    <ClInclude Include="..\lib\palm\segmentation_2D.h" />
-    <ClInclude Include="..\lib\tools\allDataLib.h" />
-    <ClInclude Include="..\lib\tools\arrayType.h" />
-    <ClInclude Include="..\lib\tools\BlArray.h" />
-    <ClInclude Include="..\lib\tools\errc.h" />
-    <ClInclude Include="..\lib\tools\FltArray.h" />
-    <ClInclude Include="..\lib\tools\generalParam.h" />
-    <ClInclude Include="..\lib\tools\lists.h" />
-    <ClInclude Include="..\lib\tools\NoError.h" />
-    <ClInclude Include="..\lib\tools\pandore.h" />
-    <ClInclude Include="..\lib\tools\USrtArray.h" />
-    <ClInclude Include="PALM.h" />
+    <ClInclude Include="..\lib\palm\ATrous.h" />
+    <ClInclude Include="..\lib\palm\Palm.h" />
+    <ClInclude Include="..\lib\palm\Info2D.h" />
+    <ClInclude Include="..\lib\palm\Segmentation2D.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

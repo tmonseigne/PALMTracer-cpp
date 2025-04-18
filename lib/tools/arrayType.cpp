@@ -5,6 +5,8 @@
 
 #ifdef		_ARRAY_TYPE_
 
+#include "Constants.hpp"
+
 //*****************		CONSTRUCTORS		DESTRUCTOR		ALLOC		**************
 ArrayType::ArrayType()
 {
@@ -217,14 +219,6 @@ DataType&ArrayType::operator()(long i, long j, long k, long l) { return data[((i
 #define DataType2 float
 #define ArrayType2 FltArray
 #include "operators.cpp"
-#undef ArrayType2
-#undef DataType2
-
-#define DataType2 bool
-#define BOOL_TYPE1
-#define ArrayType2 BlArray
-#include "operators.cpp"
-#undef BOOL_TYPE1
 #undef ArrayType2
 #undef DataType2
 

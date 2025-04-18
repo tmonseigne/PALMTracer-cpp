@@ -1,22 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <ClCompile Include="PALM.cpp" />
-    <ClCompile Include="..\lib\tools\USrtArray.cpp">
-      <Filter>Tools</Filter>
-    </ClCompile>
-    <ClCompile Include="..\lib\tools\BlArray.cpp">
-      <Filter>Tools</Filter>
-    </ClCompile>
-    <ClCompile Include="..\lib\tools\FltArray.cpp">
-      <Filter>Tools</Filter>
-    </ClCompile>
-    <ClCompile Include="..\lib\tools\arrayType.cpp">
-      <Filter>Tools</Filter>
-    </ClCompile>
-    <ClCompile Include="..\lib\tools\operators.cpp">
-      <Filter>Tools</Filter>
-    </ClCompile>
+    <ClCompile Include="main.cpp" />
     <ClCompile Include="..\lib\fit\GaussianFit2D.cpp">
       <Filter>Fit</Filter>
     </ClCompile>
@@ -29,25 +14,13 @@
     <ClCompile Include="..\lib\fit\GaussianFit3D_Theta.cpp">
       <Filter>Fit</Filter>
     </ClCompile>
-    <ClCompile Include="..\lib\palm\aTrous.cpp">
+    <ClCompile Include="..\lib\palm\ATrous.cpp">
       <Filter>Palm</Filter>
     </ClCompile>
-    <ClCompile Include="..\lib\palm\aTrous2D.cpp">
+    <ClCompile Include="..\lib\palm\Segmentation2D.cpp">
       <Filter>Palm</Filter>
     </ClCompile>
-    <ClCompile Include="..\lib\palm\info_2D.cpp">
-      <Filter>Palm</Filter>
-    </ClCompile>
-    <ClCompile Include="..\lib\palm\segmentation.cpp">
-      <Filter>Palm</Filter>
-    </ClCompile>
-    <ClCompile Include="..\lib\palm\segmentation_2D.cpp">
-      <Filter>Palm</Filter>
-    </ClCompile>
-    <ClCompile Include="..\lib\palm\watershed_2D.cpp">
-      <Filter>Palm</Filter>
-    </ClCompile>
-    <ClCompile Include="..\lib\palm\CPALM.cpp">
+    <ClCompile Include="..\lib\palm\Palm.cpp">
       <Filter>Palm</Filter>
     </ClCompile>
     <ClCompile Include="..\lib\fit\GaussianFit.cpp">
@@ -55,37 +28,6 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="PALM.h" />
-    <ClInclude Include="..\lib\tools\errc.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\lists.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\pandore.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\allDataLib.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\generalParam.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\NoError.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\USrtArray.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\BlArray.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\FltArray.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tools\arrayType.h">
-      <Filter>Tools</Filter>
-    </ClInclude>
     <ClInclude Include="..\lib\fit\GaussianFit.h">
       <Filter>Fit</Filter>
     </ClInclude>
@@ -101,32 +43,24 @@
     <ClInclude Include="..\lib\fit\GaussianFit3D_Theta.h">
       <Filter>Fit</Filter>
     </ClInclude>
-    <ClInclude Include="..\lib\palm\aTrous.h">
+    <ClInclude Include="..\lib\palm\ATrous.h">
       <Filter>Palm</Filter>
     </ClInclude>
-    <ClInclude Include="..\lib\palm\info_2D.h">
+    <ClInclude Include="..\lib\palm\Info2D.h">
       <Filter>Palm</Filter>
     </ClInclude>
-    <ClInclude Include="..\lib\palm\CPALM.h">
+    <ClInclude Include="..\lib\palm\Palm.h">
       <Filter>Palm</Filter>
     </ClInclude>
-    <ClInclude Include="..\lib\palm\parameters.h">
+    <ClInclude Include="..\lib\palm\Segmentation2D.h">
       <Filter>Palm</Filter>
     </ClInclude>
-    <ClInclude Include="..\lib\palm\segmentation.h">
-      <Filter>Palm</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\palm\segmentation_2D.h">
-      <Filter>Palm</Filter>
-    </ClInclude>
+    <ClInclude Include="..\lib\Constants.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="PALM.def" />
+    <None Include="CPU_PALM.def" />
   </ItemGroup>
   <ItemGroup>
-    <Filter Include="Tools">
-      <UniqueIdentifier>{5dc05904-0bd2-4808-b6f9-dfedecdd4251}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Fit">
       <UniqueIdentifier>{c74675e3-662a-49e2-b547-068d9686f118}</UniqueIdentifier>
     </Filter>

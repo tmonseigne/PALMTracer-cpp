@@ -19,7 +19,7 @@ double GaussianFit3D_Theta::lm_matx(const std::vector<size_t>& t, const double* 
 	}
 
 	// Computing Jacobian matrix (dydp)
-	std::vector<double> dydp(static_cast<size_t>(n_ * nParam_));
+	std::vector<double> dydp(n_ * nParam_);
 	for (size_t i = 0; i < n_; ++i) {
 		deriv(&dydp[i * nParam_], static_cast<double>(t[i * 2]) - p[1], static_cast<double>(t[i * 2 + 1]) - p[2], p[0], p[3], p[4], p[5], true);
 	}
@@ -36,7 +36,7 @@ void GaussianFit3D_Theta::initP(const double x, const double y, const double sig
 
 void GaussianFit3D_Theta::Run(const unsigned short* image, const size_t sizeX, const size_t sizeY,
                               double& x, double& y, double& intensity, double& sigmaX, double& sigmaY, double& theta, double& offset,
-                              double& rss, const size_t iterNum, size_t roi)
+                              double& rss, size_t roi)
 {
 	if (roi % 2 == 0) { roi--; } // Not present in GPU original file why ?
 	n_ = roi * roi;
@@ -91,7 +91,7 @@ void GaussianFit3D_Theta::Run(const unsigned short* image, const size_t sizeX, c
 
 			// deltaY .* weight
 			std::ranges::transform(deltaY, weight, deltaY_w.begin(), std::multiplies<>());
-			const double X2_Try = std::transform_reduce(deltaY.begin(), deltaY.end(), deltaY_w.begin(), 0.0, std::plus<double>(), std::multiplies<double>());
+			const double X2_Try = std::transform_reduce(deltaY.begin(), deltaY.end(), deltaY_w.begin(), 0.0, std::plus(), std::multiplies());
 
 			// lambda * deltaP + beta
 			std::ranges::transform(deltaP, beta, beta_l_deltaP.begin(), [lambda](const double d, const double b) { return lambda * d + b; });
@@ -103,11 +103,11 @@ void GaussianFit3D_Theta::Run(const unsigned short* image, const size_t sizeX, c
 				std::copy_n(p_try.begin(), nParam_, p_.begin()); // accept p_try
 
 				x2 = lm_matx(t, p_.data(), dat, weight, alpha.data(), beta.data(), hat);
-				lambda = std::max(lambda / LAMBDA_DN_FAC, LAMBDA_EPSILON_MIN);
+				lambda = std::max(lambda / LAMBDA_DN, LAMBDA_EPSILON_MIN);
 			}
 			else {           // it IS NOT better
 				x2 = x2_old; // do not accept a_try
-				lambda = std::min(lambda * LAMBDA_UP_FAC, LAMBDA_EPSILON_MAX);
+				lambda = std::min(lambda * LAMBDA_UP, LAMBDA_EPSILON_MAX);
 			}
 
 			m = 0;
@@ -119,7 +119,7 @@ void GaussianFit3D_Theta::Run(const unsigned short* image, const size_t sizeX, c
 			m = std::ranges::max(std::views::transform(beta, [](const double b) { return std::abs(b); }));
 
 			if (m < EPSILON_1 && iteration > 2) { stop = true; }
-			if (iteration >= iterNum) { stop = true; }
+			if (iteration >= N_ITER2) { stop = true; }
 		}
 
 		x = p_[1];
