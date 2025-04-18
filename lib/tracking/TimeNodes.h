@@ -27,5 +27,5 @@ public:
 	int LinkNeighborsBlinkBeforeAndAfter(const TimeNodes& futures) const;
 	int SortByIntensityAllNeighbors() const;
 
-	void CheckLinksHomogeneity(const wchar_t* st) const;
+	void CheckLinksHomogeneity() const;
 };

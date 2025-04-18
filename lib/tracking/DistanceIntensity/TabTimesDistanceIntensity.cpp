@@ -8,13 +8,9 @@
 
 #include "TabTimesDistanceIntensity.h"
 #include "TimeNodesDistanceIntensity.h"
+#include <cstdlib>
 
 //extern Parameters *parameters_;
-
-/********************************************************************************************************************
-Constructuor() of TabTimesDistanceIntensity class.
-********************************************************************************************************************/
-TabTimesDistanceIntensity::TabTimesDistanceIntensity(Parameters* params): TabTimes(params) { parameters_ = params; }
 
 /********************************************************************************************************************
 allocTabTimes(int _nbTimes) alloc an array of _nbTimes long 
@@ -143,7 +139,7 @@ int TabTimesDistanceIntensity::RunModel()
 
 		int bcl = 0;
 		do {
-			if (iLearning == CountLearning - 1) { error *= 1. - (float)parameters_->decrease_ / 100.; }
+			if (iLearning == CountLearning - 1) { error *= 1. - parameters_->decrease_ / 100.; }
 
 			nbInt++;
 
