@@ -22,21 +22,21 @@ double distanceToBorder()
 *********************************************************************************************/
 double Node::DistanceToBorder() const
 {
-	const double X = info_->x_, Y = info_->y_;
+	const double X = info_.x_, Y = info_.y_;
 	const double MaxX = parameters_->maxX_, MaxY = parameters_->maxY_;
 	return std::min({X, MaxX - X, Y, MaxY - Y});
 }
 
 /*********************************************************************************************
-double stericEffect()
+double SphericEffect()
   Compute the mean of radius of the node this
 *********************************************************************************************/
 double Node::SphericEffect() const
 {
-	return sqrt(info_->surf_ / std::numbers::pi);
+	return sqrt(info_.surf_ / std::numbers::pi);
 	//volume of a sphere is 4/3 * PI *r^3, surface is PI * r^2
-	//if constexpr (Parameters::N_DIM == 2) { return sqrt(info_->surf_ / std::numbers::pi); }
-	//else { return pow(info_->GetVolume() * 3.0 / 4.0 / std::numbers::pi, 1.0 / 3.0); }
+	//if constexpr (Parameters::N_DIM == 2) { return sqrt(info_.surf_ / std::numbers::pi); }
+	//else { return pow(info_.GetVolume() * 3.0 / 4.0 / std::numbers::pi, 1.0 / 3.0); }
 }
 
 /********************************************************************************************************************
@@ -52,11 +52,7 @@ Node::Node(const int time, Parameters* params)
 	  neighborsPresent_(nullptr), neighborsPast_(nullptr), neighborsFuture_(nullptr),
 	  neighborsPresentCount_(0), neighborsPastCount_(0), neighborsFutureCount_(0),
 	  neighborsBlinkPast_(nullptr), neighborsBlinkFuture_(nullptr),
-	  neighborsBlinkPastCount_(0), neighborsBlinkFutureCount_(0)
-{
-	info_ = new InfoNode(parameters_);
-	parameters_->nNodeAllocated_++;
-}
+	  neighborsBlinkPastCount_(0), neighborsBlinkFutureCount_(0) { }
 
 /********************************************************************************************************************
 Destructuor() of Node class.
@@ -82,20 +78,18 @@ Node::~Node()
 		delete neighborsPresent_;
 		neighborsPresent_ = l;
 	}
-	delete info_;
-	parameters_->nNodeDeallocated_++;
 	trackedIndex_ = 0;
 }
 
 /********************************************************************************************************************
 distance(Node *node) gives the distance between "node" and the current objet. 
 ********************************************************************************************************************/
-double Node::Distance(const Node* node) const { return info_->Distance(node->info_); }
+double Node::Distance(const Node* node) const { return info_.Distance(node->info_); }
 
 /********************************************************************************************************************
 distance(Node *n1, Node *n2) gives the distance between the mass center of ( n1 and n2), to the current objet. 
 ********************************************************************************************************************/
-double Node::Distance(const Node* n1, const Node* n2) const { return info_->Distance(n1->info_, n2->info_); }
+double Node::Distance(const Node* n1, const Node* n2) const { return info_.Distance(n1->info_, n2->info_); }
 
 
 /********************************************************************************************************************
@@ -112,7 +106,7 @@ int Node::SortByIntersityNeighbors(ChainNeighbor** neighborsHead)
 				ChainNeighbor* l = *neighborsHead;
 				ChainNeighbor* lOld = nullptr;
 				while (l->next_ != nullptr) {
-					if (l->next_->neighbor_->info_->intensity_ > l->neighbor_->info_->intensity_) {
+					if (l->next_->neighbor_->info_.intensity_ > l->neighbor_->info_.intensity_) {
 						ChainNeighbor* l2 = l->next_;
 						if (lOld == nullptr) { *neighborsHead = l2; }
 						else { lOld->next_ = l2; }
@@ -256,7 +250,7 @@ double Node::likenessDistance(Node* n)
   Compute the likeness from the distance between this and n.
   New version from 2005/01/12
 *********************************************************************************************/
-double Node::LikenessDistance(Node* n)
+double Node::LikenessDistance(const Node* n)
 {
 	// attention je rajoute le *3 pour les donn�es d'aqi(autoquant)
 	if (n == nullptr) { return getLikeness(__min(DistanceToBorder(), parameters_->stdDistance_), parameters_->stdDistance_); }
@@ -265,23 +259,23 @@ double Node::LikenessDistance(Node* n)
 
 
 /*********************************************************************************************
-double Node::stericEffect(Node* n1, Node* n2)
+double Node::SphericEffect(Node* n1, Node* n2)
   Compute the sum of the minimum radius of the nodes n1 and n2
   New version from 2005/01/12
 *********************************************************************************************/
-double Node::stericEffect(const Node* n1, const Node* n2) { return n1->SphericEffect() + n2->SphericEffect(); }
+double Node::SphericEffect(const Node* n1, const Node* n2) { return n1->SphericEffect() + n2->SphericEffect(); }
 
 /*********************************************************************************************
 double Node::likenessDistanceFusion(Node* n1, Node* n2)
   Compute the likeness from the distance of a fusion between this and n1 and n2.
   New version from 2005/01/12
 *********************************************************************************************/
-double Node::LikenessDistanceFusion(Node* n1, Node* n2)
+double Node::LikenessDistanceFusion(const Node* n1, const Node* n2)
 {
 	if (n1 == nullptr) { return 0.; }
 	if (n2 == nullptr) { return 0.; }
 
-	return getLikeness(fabs(Distance(n1, n2) + n1->Distance(n2) - stericEffect(n1, n2)), parameters_->stdDistance_);
+	return getLikeness(fabs(Distance(n1, n2) + n1->Distance(n2) - SphericEffect(n1, n2)), parameters_->stdDistance_);
 }
 
 
@@ -293,11 +287,11 @@ double Node::likenessMeanIntensity(Node* n)
   We use the hypothesis that
 	sigma(mean intensity) proportional to surface^-1/6 simga_noise / Mean in 2D.
 *********************************************************************************************/
-double Node::LikenessMeanIntensity(Node* n)
+double Node::LikenessMeanIntensity(const Node* n)
 {
-	if (n == nullptr) { return getLikeness(info_->mean_, parameters_->stdMean_ * __max(1., 3. * parameters_->stdDistance_ / this->DistanceToBorder())); }
+	if (n == nullptr) { return getLikeness(info_.mean_, parameters_->stdMean_ * __max(1., 3. * parameters_->stdDistance_ / this->DistanceToBorder())); }
 
-	else { return getLikeness(info_->mean_ - n->info_->mean_, parameters_->stdMean_); }
+	else { return getLikeness(info_.mean_ - n->info_.mean_, parameters_->stdMean_); }
 }
 
 /*********************************************************************************************
@@ -306,13 +300,13 @@ double Node::likenessMeanIntensityFusion(Node* n1, Node* n2)
   New version from 2005/01/12
 
 *********************************************************************************************/
-double Node::LikenessMeanIntensityFusion(Node* n1, Node* n2)
+double Node::LikenessMeanIntensityFusion(const Node* n1, const Node* n2)
 {
 	if (n1 == nullptr || n2 == nullptr) { return 0.; } //Error ???
-	return getLikeness(info_->mean_ - (n1->info_->intensity_ + n2->info_->intensity_)
-		/ (n1->info_->surf_ + n2->info_->surf_), parameters_->stdMean_);
-	//if (Parameters::N_DIM == 2) { return getLikeness(info_->mean_ - (n1->info_->intensity_ + n2->info_->intensity_) / (n1->info_->surf_ + n2->info_->surf_), parameters_->stdMean_);}
-	//else { return getLikeness(info_->mean_ - (n1->info_->intensity_ + n2->info_->intensity_) / (n1->info_->GetVolume() + n2->info_->GetVolume()), parameters_->stdMean_);}
+	return getLikeness(info_.mean_ - (n1->info_.intensity_ + n2->info_.intensity_)
+	                   / (n1->info_.surf_ + n2->info_.surf_), parameters_->stdMean_);
+	//if (Parameters::N_DIM == 2) { return getLikeness(info_.mean_ - (n1->info_.intensity_ + n2->info_.intensity_) / (n1->info_.surf_ + n2->info_.surf_), parameters_->stdMean_);}
+	//else { return getLikeness(info_.mean_ - (n1->info_.intensity_ + n2->info_.intensity_) / (n1->info_.GetVolume() + n2->info_.GetVolume()), parameters_->stdMean_);}
 }
 
 
@@ -327,9 +321,9 @@ double Node::LikenessIntensity(Node* n)
 {
 	//__max(1., 3.*parameters_->stdDistance/this->distanceToBorder())));
 	if (n == nullptr) {
-		return getLikeness(info_->intensity_, parameters_->stdIntensity_ * __max(1., 3. * parameters_->stdDistance_ / this->DistanceToBorder()));
+		return getLikeness(info_.intensity_, parameters_->stdIntensity_ * __max(1., 3. * parameters_->stdDistance_ / this->DistanceToBorder()));
 	}
-	else { return getLikeness(info_->intensity_ - n->info_->intensity_, parameters_->stdIntensity_); }
+	else { return getLikeness(info_.intensity_ - n->info_.intensity_, parameters_->stdIntensity_); }
 }
 
 
@@ -344,7 +338,7 @@ double Node::LikenessIntensityFusion(Node* n1, Node* n2)
 {
 	if (n1 == nullptr) { return 0.; } //inutil
 	if (n2 == nullptr) { return 0.; } //inutil
-	return getLikeness(info_->intensity_ - n1->info_->intensity_ - n2->info_->intensity_, parameters_->stdIntensity_);
+	return getLikeness(info_.intensity_ - n1->info_.intensity_ - n2->info_.intensity_, parameters_->stdIntensity_);
 }
 
 
@@ -389,7 +383,7 @@ double Node::LikenessFusion(Node* n1, Node* n2)
 	if (n1 == nullptr) { return Likeness(n2); }
 	if (n2 == nullptr) { return Likeness(n1); }
 	return (WEIGHT_DISTANCE * LikenessDistanceFusion(n1, n2) + WEIGHT_INTENSITY * LikenessIntensityFusion(n1, n2) + WEIGHT_MEAN_INTENSITY *
-	        LikenessMeanIntensityFusion(n1, n2) + MIN_ENERGY_FUSION) * 3. / 2.; // the *3/2 is because the sum of
+	        LikenessMeanIntensityFusion(n1, n2) + MIN_ENERGY_FUSION) * 3. / 2.; // the *3/2 is because the sum of 
 	// the likeness of 1 unconnected node and 2 linked nodes has to be compared to the likeness of the 
 	// fusion connection between those 3 nodes.
 }
@@ -428,12 +422,12 @@ void Node::ComputeConstantSigmas(double& stdIntensityComputing, long& countStdIn
 		if (hist != nullptr) { hist[(long)Distance(nMax)]++; }
 		else {
 			if (sigmaClipping) {
-				if (fabs(info_->intensity_ - nMax->info_->intensity_) < 3. * parameters_->stdIntensity_) {
-					stdIntensityComputing += (info_->intensity_ - nMax->info_->intensity_) * (info_->intensity_ - nMax->info_->intensity_);
+				if (fabs(info_.intensity_ - nMax->info_.intensity_) < 3. * parameters_->stdIntensity_) {
+					stdIntensityComputing += (info_.intensity_ - nMax->info_.intensity_) * (info_.intensity_ - nMax->info_.intensity_);
 					countStdInt++;
 				}
-				if (fabs(info_->mean_ - nMax->info_->mean_) < 3. * parameters_->stdMean_) {
-					stdMeanComputing += (info_->mean_ - nMax->info_->mean_) * (info_->mean_ - nMax->info_->mean_);
+				if (fabs(info_.mean_ - nMax->info_.mean_) < 3. * parameters_->stdMean_) {
+					stdMeanComputing += (info_.mean_ - nMax->info_.mean_) * (info_.mean_ - nMax->info_.mean_);
 					countStdMean++;
 				}
 
@@ -443,8 +437,8 @@ void Node::ComputeConstantSigmas(double& stdIntensityComputing, long& countStdIn
 				}
 			}
 			else {
-				stdIntensityComputing += (info_->intensity_ - nMax->info_->intensity_) * (info_->intensity_ - nMax->info_->intensity_);
-				stdMeanComputing += (info_->mean_ - nMax->info_->mean_) * (info_->mean_ - nMax->info_->mean_);
+				stdIntensityComputing += (info_.intensity_ - nMax->info_.intensity_) * (info_.intensity_ - nMax->info_.intensity_);
+				stdMeanComputing += (info_.mean_ - nMax->info_.mean_) * (info_.mean_ - nMax->info_.mean_);
 				stdDistanceComputing += Distance(nMax) * Distance(nMax);
 				countStdInt++;
 				countStdMean++;
@@ -731,7 +725,7 @@ double Node::makeChangeFission5(const double limitLoss, const ChainNeighbor* cRa
 	if (cRand->neighbor_->blinkFuture_ != nullptr) { return 0.; }                         // crand is already implicated in a future blink.
 
 	const double DeltaE = +Likeness(fission1Future_) + cRand->neighbor_->LikenessFusion(fission2Future_, cRand->neighbor_->future_) -
-		LikenessFusion(fission1Future_, fission2Future_) - cRand->neighbor_->Likeness(cRand->neighbor_->future_);
+	                      LikenessFusion(fission1Future_, fission2Future_) - cRand->neighbor_->Likeness(cRand->neighbor_->future_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 
@@ -769,7 +763,7 @@ double Node::makeChangeFission8(const double limitLoss, const ChainNeighbor* cRa
 	if (cRand->neighbor_->blinkFuture_ != nullptr) { return 0.; }                             // crand is already implicated in a future blink.
 
 	const double DeltaE = +Likeness(fission2Future_) + cRand->neighbor_->LikenessFusion(fission1Future_, cRand->neighbor_->future_) -
-		LikenessFusion(fission1Future_, fission2Future_) - cRand->neighbor_->Likeness(cRand->neighbor_->future_);
+	                      LikenessFusion(fission1Future_, fission2Future_) - cRand->neighbor_->Likeness(cRand->neighbor_->future_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 
@@ -814,7 +808,7 @@ double Node::makeChangeFission9(const double limitLoss, const ChainNeighbor* cRa
 	if (cRand->neighbor_->fusionFuture_ != nullptr) { return 0.; }
 
 	const double DeltaE = +Likeness(cRand->neighbor_->future_) + cRand->neighbor_->LikenessFusion(fission1Future_, fission2Future_) -
-		LikenessFusion(fission1Future_, fission2Future_) - cRand->neighbor_->Likeness(cRand->neighbor_->future_);
+	                      LikenessFusion(fission1Future_, fission2Future_) - cRand->neighbor_->Likeness(cRand->neighbor_->future_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 
@@ -853,7 +847,7 @@ double Node::makeChangeFission6(const double limitLoss, const ChainNeighbor* cRa
 	if (cRand->neighbor_->Distance(fission2Future_) >= parameters_->maxSpeed_) { return 0.; } //distance is not respected
 
 	const double DeltaE = +LikenessFusion(fission1Future_, cRand->neighbor_->future_) + cRand->neighbor_->Likeness(fission2Future_) -
-		LikenessFusion(fission1Future_, fission2Future_) - cRand->neighbor_->Likeness(cRand->neighbor_->future_);
+	                      LikenessFusion(fission1Future_, fission2Future_) - cRand->neighbor_->Likeness(cRand->neighbor_->future_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 
@@ -977,9 +971,9 @@ double Node::makeChangeFission(const double limitLoss)
 
 
 		switch (rand() % 8) {
-		case 0: return makeChangeFission3(limitLoss);
-		case 1: return makeChangeFission4(limitLoss);
-		default:;
+			case 0: return makeChangeFission3(limitLoss);
+			case 1: return makeChangeFission4(limitLoss);
+			default: ;
 		}
 
 		ChainNeighbor* cRand;
@@ -988,9 +982,9 @@ double Node::makeChangeFission(const double limitLoss)
 
 		if (fission2Future_->neighborsPastCount_ < 2) { //no neighbors like "4"
 			switch (rand() % 2) {
-			case 0: return makeChangeFission3(limitLoss);
-			case 1: return makeChangeFission4(limitLoss);
-			default:;
+				case 0: return makeChangeFission3(limitLoss);
+				case 1: return makeChangeFission4(limitLoss);
+				default: ;
 			}
 		}
 
@@ -1101,8 +1095,8 @@ double Node::makeChangeFusion1(const double limitLoss, const ChainNeighbor* cRan
 
 
 	const double DeltaE = +Likeness(fusionFuture_) + node->Likeness(cRand->neighbor_) + (
-		cRand->neighbor_->past_ == nullptr ? 0 : cRand->neighbor_->past_->Likeness(nullptr)) - fusionFuture_->LikenessFusion(node, this)
-		- cRand->neighbor_->Likeness(cRand->neighbor_->past_);
+		                      cRand->neighbor_->past_ == nullptr ? 0 : cRand->neighbor_->past_->Likeness(nullptr)) - fusionFuture_->LikenessFusion(node, this)
+	                      - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 		fusionFuture_->past_ = this;
@@ -1146,8 +1140,8 @@ double Node::makeChangeFusion2(const double limitLoss, const ChainNeighbor* cRan
 
 
 	const double DeltaE = +Likeness(cRand->neighbor_) + node->Likeness(fusionFuture_) + (
-		cRand->neighbor_->past_ == nullptr ? 0 : cRand->neighbor_->past_->Likeness(nullptr)) - fusionFuture_->LikenessFusion(node, this)
-		- cRand->neighbor_->Likeness(cRand->neighbor_->past_);
+		                      cRand->neighbor_->past_ == nullptr ? 0 : cRand->neighbor_->past_->Likeness(nullptr)) - fusionFuture_->LikenessFusion(node, this)
+	                      - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 		//unlink future_
@@ -1254,7 +1248,7 @@ double Node::makeChangeFusion5(const double limitLoss, const ChainNeighbor* cRan
 	if (cRand->neighbor_->past_ == nullptr) { return 0; } // not possible to reconnection the fusion.
 
 	const double DeltaE = +Likeness(fusionFuture_) + cRand->neighbor_->LikenessFusion(node, cRand->neighbor_->past_) - fusionFuture_->
-		LikenessFusion(node, this) - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
+	                      LikenessFusion(node, this) - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 
@@ -1306,7 +1300,7 @@ double Node::makeChangeFusion7(const double limitLoss, const ChainNeighbor* cRan
 
 	if (Distance(cRand->neighbor_) >= parameters_->maxSpeed_) { return 0.; } //distance is not respected
 	const double DeltaE = +node->Likeness(fusionFuture_) + cRand->neighbor_->LikenessFusion(this, cRand->neighbor_->past_) - fusionFuture_->
-		LikenessFusion(node, this) - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
+	                      LikenessFusion(node, this) - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 
@@ -1359,7 +1353,7 @@ double Node::makeChangeFusion8(const double limitLoss, const ChainNeighbor* cRan
 	if (cRand->neighbor_->past_->Distance(fusionFuture_) >= parameters_->maxSpeed_) { return 0.; } //distance is not respected
 
 	const double DeltaE = +cRand->neighbor_->past_->Likeness(fusionFuture_) + cRand->neighbor_->LikenessFusion(this, node) - fusionFuture_->
-		LikenessFusion(node, this) - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
+	                      LikenessFusion(node, this) - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 	fusionFuture_->past_ = cRand->neighbor_->past_;
@@ -1404,7 +1398,7 @@ double Node::makeChangeFusion6(const double limitLoss, const ChainNeighbor* cRan
 
 
 	const double DeltaE = +fusionFuture_->LikenessFusion(this, cRand->neighbor_->past_) + cRand->neighbor_->Likeness(node) - fusionFuture_->
-		LikenessFusion(node, this) - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
+	                      LikenessFusion(node, this) - cRand->neighbor_->Likeness(cRand->neighbor_->past_);
 	if (!metropolis(DeltaE, limitLoss)) { return 0.; } //deltaLikeness<limitLoss) // if the new solution is to bad
 	else {                                             // change the configuration
 
@@ -1555,9 +1549,9 @@ double Node::makeChangeFusion(const double limitLoss)
 	//just unlink the fusion
 
 		switch (rand() % 8) {
-		case 0: return makeChangeFusion3(limitLoss);
-		case 1: return makeChangeFusion4(limitLoss);
-		default:;
+			case 0: return makeChangeFusion3(limitLoss);
+			case 1: return makeChangeFusion4(limitLoss);
+			default: ;
 		}
 
 
@@ -1567,9 +1561,9 @@ double Node::makeChangeFusion(const double limitLoss)
 	//get the cRand
 		if (neighborsFutureCount_ < 2) { //no neighbors like "4", no cRand
 			switch (rand() % 2) {
-			case 0: return makeChangeFusion3(limitLoss);
-			case 1: return makeChangeFusion4(limitLoss);
-			default:;
+				case 0: return makeChangeFusion3(limitLoss);
+				case 1: return makeChangeFusion4(limitLoss);
+				default: ;
 			}
 		}
 
@@ -1585,7 +1579,7 @@ double Node::makeChangeFusion(const double limitLoss)
 		if (cRand->neighbor_->past_ != nullptr) {
 			switch (rand() % 7) {
 				case 0: return makeChangeFusion5(limitLoss, cRand);
-				case 1:
+		case 1:
 				case 2: return makeChangeFusion6(limitLoss, cRand);
 				case 3: return makeChangeFusion7(limitLoss, cRand);
 				case 4: return makeChangeFusion8(limitLoss, cRand);
@@ -1788,9 +1782,8 @@ double Node::makeChangeBlinkLinkage0(const double limitLoss)
 	ChainNeighbor* cRand;
 
 	for (cRand = neighborsBlinkFuture_; cRand != nullptr; cRand = cRand->next_) {
-		if (cRand->neighbor_->time_ - time_ == Dt && cRand->neighbor_->past_ == nullptr && cRand->neighbor_->blinkPast_ == nullptr && cRand->neighbor_->
-		    fissionPast_
-		    == nullptr && cRand->neighbor_->fusion1Past_ == nullptr) { nbNodeAtGoodTime++; }
+		if (cRand->neighbor_->time_ - time_ == Dt && cRand->neighbor_->past_ == nullptr && cRand->neighbor_->blinkPast_ == nullptr
+		    && cRand->neighbor_->fissionPast_ == nullptr && cRand->neighbor_->fusion1Past_ == nullptr) { nbNodeAtGoodTime++; }
 	}
 	if (nbNodeAtGoodTime == 0) { return 0; }
 
