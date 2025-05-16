@@ -1,7 +1,7 @@
 #pragma once
 
 #include <vector>
-#include "Info2D.h"
+#include "Info2D.hpp"
 
 
 class Segmentation2D
@@ -14,6 +14,8 @@ public:
 	void ComputeStatistics(const std::vector<double>& data, const std::vector<unsigned short>& seg, const std::vector<double>& waveData, size_t gaussFit);
 
 	void FilterData(std::vector<unsigned short>& seg, const double* param, const unsigned short* useParam);
+	/// <summary>Retourne les mesures des régions segmentées.</summary>
+	/// <returns>Copie du vecteur des mesures.</returns>
 	std::vector<Info2D> GetInfos() const { return infos_; }
 
 	void WatershedIntelligent(const std::vector<double>& potential, std::vector<unsigned short>& seg, double thresholdRatio);
