@@ -13,8 +13,11 @@ links to the current objet.
 #include <algorithm>
 #include <numbers>
 
-constexpr double WEIGHT_DISTANCE = 0.6;
-constexpr double WEIGHT_INTENSITY = 0.2;
+
+namespace palm_tracer {
+//-------------------------------------------------------------------------------------------------
+constexpr double WEIGHT_DISTANCE       = 0.6;
+constexpr double WEIGHT_INTENSITY      = 0.2;
 constexpr double WEIGHT_MEAN_INTENSITY = 0.2;
 
 //=================================================================
@@ -25,7 +28,7 @@ Constructuor(size_t time) of Node class.
 The current objets is at the time "time".
 ********************************************************************************************************************/
 Node::Node(const size_t time, Parameters* params)
-	: x_(0), y_(0), z_(0), intensity_(0), mean_(0), surf_(0), color_(0), molId_(0),
+	: x_(0), y_(0), z_(0), intensity_(0), mean_(0), surf_(0), color_(0), id_(0),
 	  params_(params), time_(time), future_(nullptr), past_(nullptr), trackedIndex_(0), colorIndex_{},
 	  distanceToBorder_(0), likeness_(0), likenessDistance_(0), likenessIntensity_(0), likenessMean_(0) { }
 
@@ -430,3 +433,4 @@ double Node::simpleLinkageDoubleSwap(const double limit, Node* node, const size_
 	return DeltaE;
 	//return(0.);
 }
+} // namespace palm_tracer

@@ -10,6 +10,7 @@ Class TimeNodes contains the Node objets for one time.
 #include <algorithm>
 #include <ranges>
 
+namespace palm_tracer {
 /********************************************************************************************************************
 Constructor(int _time, int _nbNodes) is run after the base constructor TimeNodes::TimeNodes
 ********************************************************************************************************************/
@@ -55,3 +56,4 @@ void TimeNodes::ComputeConstantSigmas(double& intensity, size_t& nInt, double& m
 {
 	for (const auto& N : nodes_) { N.ComputeConstantSigmas(intensity, nInt, mean, nMean, distance, nDist); }
 }
+} // namespace palm_tracer

@@ -10,7 +10,7 @@
 #include <ranges>
 #include <vector>
 
-//-------------------------------------------------------------------------------------------------
+namespace palm_tracer {
 GaussianFit::GaussianFit(const fit_mode mode)
 	: mode_(mode), n_(0), nParams_(4), sigma_(1), theta_(0)
 {
@@ -394,3 +394,4 @@ void GaussianFit::inverse(std::vector<double>& in, std::vector<double>& out) con
 		}
 	}
 }
+} // namespace palm_tracer

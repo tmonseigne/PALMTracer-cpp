@@ -5,6 +5,7 @@
 
 #include "Constants.hpp"
 
+namespace palm_tracer {
 //-------------------------------------------------------------------------------------------------
 void ATrous::ATrousDecomposition2D(const unsigned short* image, const size_t height, const size_t width)
 {
@@ -56,18 +57,6 @@ size_t ATrous::offsetTest(const int i, const int j) const
 }
 
 //-------------------------------------------------------------------------------------------------
-int ATrous::testSizes2D(bool* planesToUse, size_t& nbPlane) const
-{
-	//Test in, out, planesToUse, nbPlane
-	std::fill(planesToUse + wDecomp_.size(), planesToUse + 9, false);
-	if (nbPlane < 2) { return W_SIZE_ERR; }
-	while (height_ <= twoToThe(nbPlane + 1) || width_ <= twoToThe(nbPlane + 1)) {
-		if (nbPlane-- <= 2) { return W_SIZE_ERR; } // s�curit� si boucle infinie
-	}
-	return static_cast<int>(nbPlane);
-}
-
-//-------------------------------------------------------------------------------------------------
 void ATrous::b3SplineFiltering2D(const std::vector<double>& in, std::vector<double>& out, const size_t plane)
 {
 	//Makes the projection in V(x) with hte knowlage of V(x-1)
@@ -100,3 +89,4 @@ void ATrous::b3SplineFiltering2D(const std::vector<double>& in, std::vector<doub
 	#pragma omp parallel for
 	for (int idx = 0; idx < static_cast<int>(size_); ++idx) { out[idx] = convolutionX(idx, idx / static_cast<int>(width_), idx % static_cast<int>(width_)); }
 }
+} // namespace palm_tracer

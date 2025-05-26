@@ -16,7 +16,7 @@
 #include <vector>
 #include "Info2D.hpp"
 
-
+namespace palm_tracer {
 /// <summary>Classe de traitement d'images segmentées en 2D, permettant l'allocation de structures,
 /// le calcul de statistiques et le filtrage basé sur des critères morphologiques et d'intensité.</summary>
 ///
@@ -60,7 +60,7 @@ public:
 
 	/// <summary>Retourne les mesures des régions segmentées.</summary>
 	/// <returns>Copie du vecteur des mesures.</returns>
-	std::vector<Info2D> GetInfos() const { return infos_; }
+	[[nodiscard]] std::vector<Info2D> GetInfos() const { return infos_; }
 
 	/// <summary>Effectue une segmentation intelligente de type watershed.
 	/// Cette méthode combine une détection des maxima locaux, un premier watershed, un filtrage morphologique optionnel, puis un second watershed.</summary>
@@ -79,6 +79,7 @@ private:
 	/// <summary>Alloue un vecteur de structures (`infos_`) pour un nombre donné de segments.</summary>
 	/// <param name="nbStruct">Nombre de structures initiales à allouer.</param>
 	void alloc(size_t nbStruct);
+
 	/// <summary>Désalloue toutes les structures actuellement contenues dans `infos_`.</summary>
 	void desalloc() { infos_.clear(); }
 
@@ -104,3 +105,4 @@ private:
 	/// <param name="seg">Carte de labels (1D) contenant les germes au début, puis les régions segmentées à la fin.</param>
 	void watershed(const std::vector<double>& potential, std::vector<unsigned short>& seg) const;
 };
+} // namespace palm_tracer
