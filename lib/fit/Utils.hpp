@@ -13,7 +13,11 @@
 #include <vector>
 
 namespace palm_tracer {
-	//==================== PSF ====================
+constexpr size_t SPLINE_PATCH_SIDE   = 4,
+                 SPLINE_PATCH_SQUARE = 16,
+                 SPLINE_PATCH_SIZE   = 64;
+
+//==================== PSF ====================
 /// <summary>PSF gaussienne isotrope (2D) centrée en (0,0), à sigma fixe.</summary>
 /// <param name="offset">Valeur de fond (background constant).</param>
 /// <param name="i0">Amplitude de la gaussienne.</param>
@@ -70,4 +74,5 @@ void CenterOfMass(const std::vector<double>& data, size_t n, double& x, double& 
 
 void Delta3D(double x, double y, double z, std::vector<double>& f, std::vector<double>& dxf, std::vector<double>& dyf, std::vector<double>& dzf);
 
+bool Cholesky(const std::vector<double>& a, size_t n, std::vector<double>& l, std::vector<double>& u);
 } // namespace palm_tracer
