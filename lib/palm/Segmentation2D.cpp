@@ -29,7 +29,12 @@ static constexpr std::array<Filter, N_LOCALIZATIONS> MakeDefaultFilter()
 constexpr std::array<Filter, N_LOCALIZATIONS> SEGMENTATION_FILTER = MakeDefaultFilter();
 ///< Tableau de paramètres de filtre (min/max de surface, intensité, morphologie...)
 
-	bool CheckFilter(const Filter& p, const double value, const bool lessThan) { return p.enabled && (lessThan ? (value <= p.value) : (value >= p.value)); }
+/// <summary>Vérifie si le filtre est actif et valide.</summary>
+/// <param name="f">Filtre.</param>
+/// <param name="value">Valeur.</param>
+/// <param name="lessThan">Comparatif (True si plus petit que, False sinon).</param>
+/// <returns></returns>
+bool CheckFilter(const Filter& f, const double value, const bool lessThan) { return f.enabled && (lessThan ? (value <= f.value) : (value >= f.value)); }
 } // namespace
 
 //-------------------------------------------------------------------------------------------------
@@ -73,7 +78,7 @@ void Segmentation2D::FilterData()
 
 	// Marquage des régions sur les bords
 	std::vector bounds(infos_.size(), false);
-	if (SEGMENTATION_FILTER[12].enabled == 1) {
+	if (SEGMENTATION_FILTER[12].enabled) {
 		for (size_t i = 0; i < height_; ++i) {
 			const auto Idx = i * width_;
 			if (map_[Idx] != 0) { bounds[map_[Idx]] = true; }
