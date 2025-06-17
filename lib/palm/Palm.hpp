@@ -95,7 +95,6 @@ private:
 	       width_,              ///< Largeur de l'image.
 	       planes_,             ///< Nombre de plans de la pile.
 	       size_,               ///< Taille totale d'une image (height × width).
-	       nPointsMax_,           ///< Nombre maximum de points (pour éviter le débordement dans le tableau `points_`).
 	       nPointsMaxPerPlane_; ///< Nombre maximum de points par plan (pour éviter le débordement dans le tableau `points_`).
 
 	// Decomposition members
