@@ -13,6 +13,7 @@
 
 #pragma once
 #include <array>
+#include <cstdint>
 #include <vector>
 
 #include "Constants.hpp"
@@ -65,7 +66,7 @@ public:
 	///		- Tableau de Coefficients d'une PSF optimale ? pour chaque Z ? (tableau 4D TODO Voir quelles dimensions est pour quoi)
 	///		- Image de fond pour le CMOS et 0 pour le EMCD (pour définir le bruit standard). (taille standard d'une image)
 	/// </param>
-	Palm(const unsigned short* image, double* points, size_t pointsListSize, size_t height, size_t width, size_t planes,
+	Palm(const uint16_t* image, double* points, size_t pointsListSize, size_t height, size_t width, size_t planes,
 	     double thresholdVal, double watershedRatio, size_t fit, const double* fitParams);
 
 	/// <summary>Destructeur de la classe <c>Palm</c>.</summary>
@@ -89,7 +90,7 @@ public:
 
 private:
 	// Basic members
-	const unsigned short* stack_; ///< Image 3D d'entrée (plan x hauteur x largeur) en niveaux de gris.
+	const uint16_t* stack_;     ///< Image 3D d'entrée (plan x hauteur x largeur) en niveaux de gris.
 	double* points_;            ///< Tableau de points de sortie (rempli avec les résultats de détection).
 	size_t height_,             ///< Hauteur de l'image.
 	       width_,              ///< Largeur de l'image.

@@ -121,7 +121,9 @@ double Node::likenessDistance(Node* n)
 *********************************************************************************************/
 double Node::likenessDistance(const Node* n) const
 {
-	return (n == nullptr) ? getLikeness(std::min(distanceToBorder_, params_->stdDistance_), params_->stdDistance_) : getLikeness(Distance(*n), params_->stdDistance_);
+	return n == nullptr
+		       ? getLikeness(std::min(distanceToBorder_, params_->stdDistance_), params_->stdDistance_)
+		       : getLikeness(Distance(*n), params_->stdDistance_);
 }
 
 /*********************************************************************************************
@@ -141,7 +143,10 @@ double Node::likenessIntensity(Node* n)
 
   We use the hypothesis that sigma(intensity) proportional to simga_noise/Mean.
 *********************************************************************************************/
-double Node::likenessIntensity(const Node* n) const { return (n == nullptr) ? likenessIntensity_ : getLikeness(intensity_ - n->intensity_, params_->stdIntensity_); }
+double Node::likenessIntensity(const Node* n) const
+{
+	return n == nullptr ? likenessIntensity_ : getLikeness(intensity_ - n->intensity_, params_->stdIntensity_);
+}
 
 /*********************************************************************************************
 double Node::likeness(Node* n)

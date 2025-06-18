@@ -40,7 +40,7 @@ public:
 	/// <param name="width">Largeur de l'image.</param>
 	/// <param name="maxPoints">Nombre maximum de points par plan (pour éviter le débordement dans le tableau `points_`).</param>
 	/// <param name="fitParams"> Paramètres pour l'ajustement.</param>
-	explicit Fitting(const fit_mode mode, const unsigned short* image, const size_t height, const size_t width, const size_t maxPoints, const double* fitParams)
+	explicit Fitting(const fit_mode mode, const uint16_t* image, const size_t height, const size_t width, const size_t maxPoints, const double* fitParams)
 		: mode_(mode), image_(image), height_(height), width_(width), maxPoints_(maxPoints), fitParams_(fitParams) { initialize(); }
 
 	/// <summary>Destructeur de la classe <c>Fitting</c>.</summary>
@@ -53,7 +53,7 @@ public:
 
 protected:
 	fit_mode mode_;           ///< Mode de fitting utilisé (ex. position seulement, ou position + orientation...).
-	const unsigned short* image_; ///< Image 2D d'entrée (hauteur x largeur) en niveaux de gris.
+	const uint16_t* image_;   ///< Image 2D d'entrée (hauteur x largeur) en niveaux de gris.
 	size_t n_{0},             ///< Nombre d'échantillons ou points de données à fitter.
 	       nParams_{4},       ///< Nombre total de paramètres du modèle.
 	       nParams2_{},       ///< Nombre de paramètres au carré (utile pour les matrices jacobiennes ou hessiennes).
