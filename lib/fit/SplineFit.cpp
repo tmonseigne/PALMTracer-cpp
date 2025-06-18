@@ -106,10 +106,10 @@ void SplineFit::fit(const SegmentationInfo& infos, std::array<double, N_LOCALIZA
 
 			//----- Calculs -----
 			// Calcul du patch 3D de 4x4x4 (64) (SPLINE_PATCH_SIDE = 4, SPLINE_PATCH_SIZE = 64)
-			double xc = -1 * (p[1][2] - static_cast<double>(roiHalf_) + 0.5),
-			       yc = -1 * (p[1][3] - static_cast<double>(roiHalf_) + 0.5);
+			const double X = -1 * (p[1][2] - static_cast<double>(roiHalf_) + 0.5),
+			             Y = -1 * (p[1][3] - static_cast<double>(roiHalf_) + 0.5);
 
-			const double Xc = xc - std::floor(xc), Yc = yc - std::floor(yc), Zc = p[1][4] - std::floor(p[1][4]);
+			const double Xc = X - std::floor(X), Yc = Y - std::floor(Y), Zc = p[1][4] - std::floor(p[1][4]);
 			Delta3D(Xc, Yc, Zc, f, dxf, dyf, dzf);
 			// Calcul des dérivées et initialisation du model
 			// offset utile, car la ROI et les coeffs ont peut-être des tailles différentes donc on recentre sur X et sur Y
@@ -164,10 +164,10 @@ void SplineFit::fit(const SegmentationInfo& infos, std::array<double, N_LOCALIZA
 		std::ranges::fill(dzf, 0.0);
 	std::ranges::fill(dudt, 0.0);
 
-		double xc = -1 * (p[1][2] - static_cast<double>(roiHalf_) + 0.5),
-		       yc = -1 * (p[1][3] - static_cast<double>(roiHalf_) + 0.5);
+		const double X = -1 * (p[1][2] - static_cast<double>(roiHalf_) + 0.5),
+		             Y = -1 * (p[1][3] - static_cast<double>(roiHalf_) + 0.5);
 
-		const double Xc = xc - std::floor(xc), Yc = yc - std::floor(yc), Zc = p[1][4] - std::floor(p[1][4]);
+		const double Xc = X - std::floor(X), Yc = Y - std::floor(Y), Zc = p[1][4] - std::floor(p[1][4]);
 		Delta3D(Xc, Yc, Zc, f, dxf, dyf, dzf);
 
 		for (size_t i = 0; i < n_; ++i) {
