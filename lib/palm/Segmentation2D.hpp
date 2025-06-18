@@ -66,10 +66,9 @@ private:
 	size_t height_,                           ///< Hauteur de l'image d'entrée.
 	       width_,                            ///< Largeur de l'image d'entrée.
 	       size_;                             ///< Taille totale de l'image (height_ * width_).
-	double threshold_,                        ///< Seuil de détection utilisé après la décomposition en ondelettes.
-	       ratio_;                            ///< Rapport utilisé dans l'algorithme de Watershed.
+	double ratio_;                            ///< Rapport utilisé dans l'algorithme de Watershed.
 	std::vector<SegmentationInfo> infos_;     ///< Vecteur de structures 2D analysées ou filtrées.
-	std::vector<unsigned short> map_;         ///< Labels des régions.
+	std::vector<uint16_t> map_;               ///< Labels des régions.
 	std::vector<double> output_;              ///< Carte des valeurs utilisées pour la segmentation (après seuillage).
 
 	/// <summary>Alloue un vecteur de structures (`infos_`) pour un nombre donné de segments.</summary>
