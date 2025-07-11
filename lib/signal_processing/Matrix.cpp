@@ -104,7 +104,7 @@ double RmsDifference(const std::vector<double>& a, const std::vector<double>& b)
 		++count;
 	}
 
-	return (count > 0) ? std::sqrt(sum / count) : std::numeric_limits<double>::quiet_NaN();
+	return count > 0 ? std::sqrt(sum / static_cast<double>(count)) : std::numeric_limits<double>::quiet_NaN();
 }
 
 //-------------------------------------------------------------------------------------------------

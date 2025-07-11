@@ -4,7 +4,6 @@
 #include <cmath>
 #include <complex>
 #include <functional>
-#include <iostream>
 #include <numeric>
 
 #include "FFT.hpp"

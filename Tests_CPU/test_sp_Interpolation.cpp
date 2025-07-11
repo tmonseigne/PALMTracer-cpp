@@ -1,6 +1,5 @@
 #include "gtest/gtest.h"
 
-#include <algorithm>
 #include <numeric>
 
 #include "signal_processing/Interpolation.hpp"
