@@ -70,7 +70,7 @@ public:
 	/// <param name="target">Volume cible à aligner (entrée), 3D en mémoire row-major (x, y, z).</param>
 	/// <param name="size">Dimensions des volumes sources (identiques pour les deux).</param>
 	/// <returns>Décallage estimé.</returns>
-	[[nodiscard]] Vec3 GetShift(const std::vector<double>& ref, const std::vector<double>& target, const Coord3D& size) const;
+	[[nodiscard]] Vec3 GetShift(const std::vector<double>& ref, const std::vector<double>& target, const Coord3D& size);
 
 	/// <summary>Recherche la position subvoxel du maximum local d’un volume 3D par interpolation locale.</summary>
 	/// <param name="volume">Vecteur linéarisé représentant un volume 3D en mémoire ligne-colonne-plan (X-Y-Z).</param>
