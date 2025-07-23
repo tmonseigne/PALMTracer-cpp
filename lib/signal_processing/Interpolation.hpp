@@ -98,13 +98,13 @@ private:
 	/// <summary>Teste si une coordonnée réelle est hors des bornes d'une dimension.</summary>
 	/// <param name="value">Coordonnée.</param>
 	/// <param name="dim">Dimensions du volume (width=X, height=Y, depth=Z).</param>
-	/// <returns><c>true</c> Si la valeur est hors cadre, <c>false</c> sinon.</returns>
+	/// <returns><c>True</c> Si la valeur est hors cadre, <c>False</c> sinon.</returns>
 	static bool isOut(const double value, const size_t dim) { return value < 0 || value >= static_cast<double>(dim); }
 
 	/// <summary>Teste si un point 3D est hors volume.</summary>
 	/// <param name="pos">The position.</param>
 	/// <param name="dim">The dim.</param>
-	/// <returns><c>true</c> Si la position est hors cadre, <c>false</c> sinon.</returns>
+	/// <returns><c>True</c> Si la position est hors cadre, <c>False</c> sinon.</returns>
 	static bool isOut(const Vec3& pos, const Coord3D& dim) { return isOut(pos.x, dim.x) || isOut(pos.y, dim.y) || isOut(pos.z, dim.z); }
 
 	/// <summary>Effectue une interpolation cubique 1D sur quatre valeurs. Basé sur la méthode de Catmull-Rom (forme cardinale).</summary>
