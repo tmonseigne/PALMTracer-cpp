@@ -372,14 +372,12 @@ TEST(InterpolationTests, GetShift3D)
 	//	0.0, 0.0, 0.0,  0.0, 34.1, 35.1,  0.0, 37.1, 38.1, 0.0, 40.1, 41.1,
 	//	0.0, 0.0, 0.0,  0.0, 46.1, 47.1,  0.0, 49.1, 50.1, 0.0, 52.1, 53.1,
 	//};
-	//constexpr Vec3 MatLabShift = {.x = 0.0375, .y = 0.0375, .z = 0}; // interpolated shifted matrix result is different
-	constexpr Vec3 Ref = {.x = 0, .y = 0, .z = 0}; // Résultat avec mon interpolation
+	constexpr Vec3 Ref = {.x = 0.0375, .y = 0.0375, .z = 0}; // interpolated shifted matrix result is different
 
 	const auto Res = Interp.GetShift(volume, Shifted, Size);
 	EXPECT_DOUBLE_EQ(Res.x, Ref.x);
 	EXPECT_DOUBLE_EQ(Res.y, Ref.y);
 	EXPECT_DOUBLE_EQ(Res.z, Ref.z);
-	EXPECT_TRUE(false) << "Matlab L'interpolation d'une matrice contenant des 0 est différente donc ce test échoue également.";
 }
 
 //-------------------------------------------------------------------------------------------------
