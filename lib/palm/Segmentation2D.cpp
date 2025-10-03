@@ -232,7 +232,7 @@ void Segmentation2D::filterStructureWS()
 
 			if (!s.locked && !Neighbor.locked) {
 				const double Delta = s.maxPotential - s.minPotential;
-				if (std::fabs(Delta) <= DBL_EPSILON) { continue; }
+				if (std::abs(Delta) <= DBL_EPSILON) { continue; }
 
 				const double Ratio = (s.maxPotential - s.maxPotentialWithNeighbor) / Delta;
 				if (Ratio < ratio_) {

@@ -46,7 +46,7 @@ void Spline::Calibrate(const uint16_t* stack, const std::vector<Vec2I>& beads, c
 		max = std::max(sum, max);
 	}
 
-	const double Ratio = std::fabs(max) < std::numeric_limits<double>::epsilon() ? 1.0 : 1.0 / max; // un max de 0 est fortement improbable, mais au cas où.
+	const double Ratio = std::abs(max) < std::numeric_limits<double>::epsilon() ? 1.0 : 1.0 / max; // un max de 0 est fortement improbable, mais au cas où.
 	matrix::Scale(psf, Ratio);                                                                     // Normalisation de la psf
 	for (auto& p : psf) { if (std::isnan(p) || !std::isfinite(p) || p < 0) { p = 0; } }            // Remplacement des Nan, infinis et négatifs par des 0.
 	bs_ = BSpline3D(psf, beadDim_, 3, {.x = 0, .y = 0, .z = 100.0 / static_cast<double>(dz_)});    // Calcul des coefficients de la cspline lissé
