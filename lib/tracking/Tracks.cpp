@@ -181,7 +181,7 @@ std::vector<double> Tracks::ComputeInstantDiffusion(const track_t& track, const 
 {
 	if (p.fitLength < 1 || p.fitLength > track.size()) { return std::vector<double>{}; }
 	const size_t NPoint     = p.fitLength + 1; // Il faut prendre un point de plus pour avoir un vecteur de fitlength à la fin du clacul du MSD
-	const double SlopeRatio = p.is3D ? 6.0 : 4.0;           // 2*d avec Δt=1
+	const double SlopeRatio = (p.is3D ? 6.0 : 4.0) * p.exposureTime; // 2*d*Δt
 	const auto N            = track.size() - (p.fitLength); // Nombre de points moins la taille de la fenêtre (-1) si Nt = 3, Fit = 2, Np = 3 ⇒ N = 1
 	std::vector res(N, -1.0);
 	auto fitP = p;
@@ -223,7 +223,7 @@ std::vector<double> Tracks::ComputeFitMetrics(const track_t& track, const Comput
 {
 	std::vector res(getFitResSize(p.mode), -1.0);
 	const auto MSD          = ComputeMSD(track);                     // Calcul du MSD
-	const double SlopeRatio = p.is3D ? 6.0 : 4.0;  // 2*d avec Δt=1 ajouter le temps d'exposition à la formule (X) * exposureTime
+	const double SlopeRatio = (p.is3D ? 6.0 : 4.0) * p.exposureTime; // 2*d*Δt
 
 	// Fit lineaire des N premiers (avec fitlength p[0])
 	auto fitP = p;
@@ -265,13 +265,14 @@ std::vector<double> Tracks::ComputeFitMetrics(const track_t& track, const Comput
 			res[5] = err;
 
 			const auto &Tb = track.back(), Tf = track.front();
-			res[6]         = Tb.GetDistance(Tf) / static_cast<double>(Tb.plane_ - Tf.plane_); // Divisé également par exposure time
+			const auto D   = Tb.GetDistance(Tf) / static_cast<double>(Tb.plane_ - Tf.plane_); // Distance moyenne par frame
+			res[6]         = D / p.exposureTime;                                              // Vitesse moyenne
 			break;
 		}
 		case fit_mode::exponential: {
 			if (pFit[1] + pFit[3] <= 0) { return std::vector<double>{}; } // Contrainte de positivité.
 			res[3] = pFit[1];                                             // Plateau
-			res[4] = pFit[2];                                             // Tau // Divisé par temps d'exposition
+			res[4] = pFit[2] / p.exposureTime;                            // Tau // Divisé par temps d'exposition
 			res[5] = pFit[3];                                             // b
 			res[6] = err;
 			res[7] = std::sqrt(0.75 * (pFit[1] + pFit[3]));
