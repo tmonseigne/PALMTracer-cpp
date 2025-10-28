@@ -19,7 +19,8 @@
 
 namespace palm_tracer {
 /// <summary>Classe pour la décomposition en ondelettes 2D selon l'algorithme "à trous".</summary>
-/// <remarks> Cette classe réalise la transformation en ondelettes sur une image 2D, notamment avec une décomposition multi-échelle utilisant des filtrages spline B3.
+/// <remarks>Cette classe réalise la transformation en ondelettes sur une image 2D,
+/// notamment avec une décomposition multi-échelle utilisant des filtrages spline B3.
 /// Elle gère la mémoire interne, les calculs de convolutions et la gestion des plans.</remarks>
 class ATrous {
 public:
@@ -27,12 +28,12 @@ public:
 	size_t size_;                                       ///< Taille totale (hauteur × largeur).
 	std::array<std::vector<double>, N_PLANES> wDecomp_; ///< Résultat de la décomposition en ondelettes : tableau des plans.
 
-	/// <summary>Constructeur de la classe <c>ATrous</c>.</summary>
+	/// <summary>Constructeur de la classe <see cref="ATrous"/>.</summary>
 	/// <param name="image">Pointeur vers l'image 2D d'entrée (tableau d'uint16_t).</param>
 	/// <param name="dim">Dimensions de l'image (X, Y).</param>
 	ATrous(const uint16_t* image, const Vec2I& dim);
 
-	/// <summary>Destructeur de la classe <c>ATrous</c>.</summary>
+	/// <summary>Destructeur de la classe <see cref="ATrous"/>.</summary>
 	~ATrous() = default;
 
 private:
@@ -40,7 +41,6 @@ private:
 
 	/// <summary>Applique la décomposition en ondelettes 2D par l'algorithme à trous sur une image d'entrée.</summary>
 	/// <param name="image">Pointeur vers l'image 2D d'entrée (tableau d'uint16_t).</param>
-	/// <returns>Nombre de plans effectivement calculés, ou W_SIZE_ERR en cas d'erreur.</returns>
 	void decomposition2D(const uint16_t* image);
 
 	/// <summary>Calcule 2^val.</summary>
@@ -60,7 +60,7 @@ private:
 	/// <param name="i">Indice de ligne (doit être valide).</param>
 	/// <param name="j">Indice de colonne (doit être valide).</param>
 	/// <returns>Offset 1D dans le tableau.</returns>
-	[[nodiscard]] size_t offset(const size_t i, const size_t j) const { return i * dim_.x + j; }
+	[[nodiscard]] size_t offset(const size_t i, const size_t j) const { return (i * dim_.x) + j; }
 
 	/// <summary>Applique le filtre B3-spline 2D à l'image d'entrée pour générer une image de sortie à une certaine échelle.</summary>
 	/// <param name="in">Image d'entrée (provenant d'un niveau de décomposition précédent).</param>

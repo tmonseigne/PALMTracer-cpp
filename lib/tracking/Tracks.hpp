@@ -25,30 +25,32 @@ class Tracks {
 	using track_t = std::vector<Point>; ///< Type représentant une trajectoire individuelle (suite de points).
 
 public:
-	Tracks()  = default; ///< Constructeur par défaut de la classe <c>Tracks</c>.
-	~Tracks() = default; ///< Destructeur par défaut de la classe <c>Tracks</c>.
+	Tracks()  = default; ///< Constructeur par défaut de la classe <see cref="Tracks"/>.
+	~Tracks() = default; ///< Destructeur par défaut de la classe <see cref="Tracks"/>.
 
 	/// <summary>Charge un ensemble de trajectoires précalculé depuis un tableau 2D brut.</summary>
 	/// <param name="input">Pointeur vers un tableau contigu de doubles.
 	/// Chaque ligne correspond à un point et doit contenir <see cref="N_TRACKING"/> colonnes (Track, Plan, Id, X, Y, Z, Intensité, Surface).</param>
 	/// <param name="nRow">Nombre de lignes (points) dans le tableau.</param>
-	/// <param name="pixelSize">Taille d'un pixel en unitées réelles (nanomètre).</param>
+	/// <param name="pixelSize">Taille d'un pixel en unités réelles (nanomètre).</param>
 	/// <remarks>Cette fonction initialise le vecteur interne de trajectoires <c>t_</c>.</remarks>
 	void LoadTracking(const double* input, size_t nRow, double pixelSize);
 
 	/// <summary>Exporte les trajectoires actuelles vers un tableau 2D brut.</summary>
 	/// <param name="output">Pointeur vers un tableau de sortie contigu de doubles.
-	/// Chaque ligne produite correspond à un point avec les mêmes colonnes que l’entrée (Track, Plan, Id, X, Y, Z, Intensité, Surface).</param>
+	/// Chaque ligne produite correspond à un point avec les mêmes colonnes que l'entrée (Track, Plan, Id, X, Y, Z, Intensité, Surface).</param>
 	/// <returns>Nombre total de valeurs écrites (soit 8 × nombre de points exportés).</returns>
-	/// <remarks>La colonne “Track” correspond à l’index de la trajectoire dans le tableau interne, réindexé à partir de 1 après éventuelles opérations de reconnexion.</remarks>
+	/// <remarks>La colonne “Track” correspond à l'index de la trajectoire dans le tableau interne, réindexé à partir de 1 après éventuelles opérations de
+	/// reconnexion.</remarks>
 	size_t FillOutput(double* output) const;
 
 	// TODO À terme, implémenter une méthode de suivi plus avancée que l'approche aléatoire.
 	// void Tracking(const double* points, double* tracks, const size_t minLife, const double decrease, const size_t ntimes, Parameters* params);
 
-	/// <summary>Reconnecte des trajectoires disjointes lorsqu’elles sont séparées par un scintillement (frames manquantes).</summary>
+	/// <summary>Reconnecte des trajectoires disjointes lorsqu'elles sont séparées par un scintillement (frames manquantes).</summary>
 	/// <param name="mode">Mode de dispersion utilisé pour calculer la distance maximale de recherche (<see cref="blinking_mode"/>).</param>
-	/// <param name="maxDuration">Durée maximale (en nombre de plans) entre la fin d’une trajectoire et le début d’une autre pour qu’une reconnexion soit possible.</param>
+	/// <param name="maxDuration">Durée maximale (en nombre de plans) entre la fin d'une trajectoire et le début d'une autre pour qu'une reconnexion soit
+	/// possible.</param>
 	/// <param name="maxSpeed">Vitesse maximale (en pixels/plan) supposée pour un point entre deux plans consécutifs.</param>
 	/// <remarks>
 	/// La reconnexion est effectuée de manière gloutonne :
@@ -118,7 +120,7 @@ public:
 	/// <summary>Calcule des métriques de diffusion à partir d'une trajectoire et réalise un ou plusieurs fittings du MSD.</summary>
 	/// <param name="track">Trajectoire à analyser.</param>
 	/// <param name="p">Paramètres de configuration des calculs.</param>
-	/// <returns>Tabelau contenant le résultat des métriques (taille et contenu dépendant du mode d'ajustement).</returns>
+	/// <returns>Tableau contenant le résultat des métriques (taille et contenu dépendant du mode d'ajustement).</returns>
 	[[nodiscard]] static std::vector<double> ComputeFitMetrics(const track_t& track, const ComputesParams& p);
 
 
@@ -127,18 +129,19 @@ public:
 	/// <returns>Tabelau contenant le résultat des métriques (taille et contenu dépendant du mode d'ajustement).</returns>
 	[[nodiscard]] std::vector<std::vector<double>> ComputeAllFitMetrics(const ComputesParams& p) const;
 
-	/// <summary>Surcharge de l’opérateur de flux de sortie pour afficher les trajectoires.</summary>
+	/// <summary>Surcharge de l'opérateur de flux de sortie pour afficher les trajectoires.</summary>
 	/// <param name="os">Flux de sortie.</param>
-	/// <param name="tracks">Objet <c>Tracks</c> à afficher.</param>
+	/// <param name="tracks">Objet <see cref="Tracks"/> à afficher.</param>
 	/// <returns>Référence vers le flux de sortie, pour chaînage.</returns>
 	friend std::ostream& operator<<(std::ostream& os, const Tracks& tracks);
 
 protected:
 	std::vector<track_t> t_;                              ///< Ensemble des trajectoires manipulées.
-	static constexpr double INSTANT_DIFFUSION_MIN = 1e-6; ///< Diffusion instantannée minimale.
+	static constexpr double INSTANT_DIFFUSION_MIN = 1e-6; ///< Diffusion instantanée minimale.
 
 
-	/// <summary> Calcule la distance maximale autorisée pour une reconnexion en fonction du mode choisi, de la durée du scintillement et de la vitesse maximale spécifiée.</summary>
+	/// <summary> Calcule la distance maximale autorisée pour une reconnexion en fonction du <paramref name="mode"/> choisi, de la durée du scintillement et de
+	/// la vitesse maximale spécifiée.</summary>
 	/// <param name="mode">Mode de dispersion des points (<see cref="blinking_mode"/>).</param>
 	/// <param name="duration">Durée du scintillement (Δt, en nombre de plans).</param>
 	/// <param name="maxSpeed">Vitesse maximale supposée (pixels/plan).</param>

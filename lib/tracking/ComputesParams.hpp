@@ -41,7 +41,7 @@ struct ComputesParams {
 	fit_mode mode       = fit_mode::linear; ///< Mode d'ajustement utilisé pour les calculs statistiques (voir <see cref="fit_mode"/>).
 	size_t fitLength    = 0;                ///< Longueur de la fenêtre de calcul (nombre d'échantillons).
 	bool is3D           = false;            ///< Effectuer des calculs en 3D (true) ou en 2D (false).
-	double pixelSize    = 0.160;            ///< Taille d'un pixel en unitées réelles (micromètre).
+	double pixelSize    = 0.160;            ///< Taille d'un pixel en unités réelles (micromètre).
 	double exposureTime = 0.05;             ///< Temps d'exposition en secondes.
 };
 

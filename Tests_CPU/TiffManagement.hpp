@@ -67,7 +67,7 @@ inline void SaveTiff3D(const char* filename, const uint16_t* data, const palm_tr
 		TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
 
 		for (uint32_t y = 0; y < dim.y; ++y) {
-			const uint16_t* row_data = data + z * dim.x * dim.y + y * dim.x;
+			const uint16_t* row_data = data + (z * dim.x * dim.y) + (y * dim.x);
 			TIFFWriteScanline(tif, (void*)row_data, y);
 		}
 

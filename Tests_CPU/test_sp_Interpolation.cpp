@@ -324,7 +324,7 @@ TEST(InterpolationTests, InterpolateShifted)
 		}
 	}
 
-	std::cerr << "[WARNING] Ce test utilise une matrice non linéaire, ce qui produit une interpolation différente dans MATLAB. Mais le résultat semble cohérent.\n";
+	std::cerr << "[WARNING] Ce test utilise une matrice non linéaire, ce qui produit une interpolation différente dans MATLAB. Mais résultat cohérent.\n";
 	SUCCEED();
 	//const Interpolation3D Interp(MODE, CROP);
 	//const auto Hd = Interp.Zoom(Shifted, Size, 1, newSize);
@@ -343,8 +343,8 @@ TEST(InterpolationTests, SubpixelMaxInterp3D)
 	std::vector volume(Size.GetSize(), 0.0);
 
 	// Coordonnées du maximum entre les voxels (1,1,1) et (2,2,2)
-	volume[(1 * Size.y + 1) * Size.x + 1] = 1.0;
-	volume[(2 * Size.y + 2) * Size.x + 2] = 8.0; // maximum, mais non aligné avec grille
+	volume[(((1 * Size.y) + 1) * Size.x) + 1] = 1.0;
+	volume[(((2 * Size.y) + 2) * Size.x) + 2] = 8.0; // maximum, mais non aligné avec grille
 
 	constexpr Vec3D Start  = {.x = 1.5, .y = 1.5, .z = 1.5};
 	constexpr double Delta = 0.05, Window = 1.0;
@@ -373,7 +373,7 @@ TEST(InterpolationTests, GetShift3D)
 	//	0.0, 0.0, 0.0,  0.0, 34.1, 35.1,  0.0, 37.1, 38.1, 0.0, 40.1, 41.1,
 	//	0.0, 0.0, 0.0,  0.0, 46.1, 47.1,  0.0, 49.1, 50.1, 0.0, 52.1, 53.1,
 	//};
-	constexpr Vec3D Ref = {.x = 0.025, .y = 0.025, .z = 0}; // interpolated shifted matrix result is different
+	constexpr Vec3D Ref = {.x = 0.025, .y = 0.025, .z = 0}; // interpolated shifted matrix result is différent
 
 	const auto Res = Interp.GetShift(volume, Shifted, Size);
 	EXPECT_DOUBLE_EQ(Res.x, Ref.x);
@@ -397,7 +397,7 @@ TEST(InterpolationTests, Upsample)
 }
 
 //-------------------------------------------------------------------------------------------------
-// A petite dimension, l'interpolation lineaire fonctionne comme sous Matlab sans probleme même avec des 0.
+// A petite dimension, l'interpolation linéaire fonctionne comme sous Matlab sans probleme même avec des 0.
 TEST(InterpolationTests, NonLinearMatrix)
 {
 	constexpr Vec3I Size             = {.x = 3, .y = 3, .z = 2};

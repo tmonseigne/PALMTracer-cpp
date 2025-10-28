@@ -6,7 +6,7 @@
 /// \version 1.0.
 /// \date 16/05/2025.
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
-/// \remarks Ce code est basé sur celui de SMAP <a href="https://github.com/jries/SMAP">github.com/jries/SMAP</a>.
+/// <remarks>Ce code est basé sur celui de SMAP <a href="https://github.com/jries/SMAP">github.com/jries/SMAP</a>.</remarks>
 ///
 ///-------------------------------------------------------------------------------------------------
 
@@ -41,8 +41,8 @@ public:
 	                    smallZIndices_, ///< Indices Z de la zone centrale utilisée pour l'alignement.
 	                    zIndices_;      ///< Indices Z complets de la ROI.
 
-	Spline()  = default; ///< Constructeur de la classe <c>Spline</c>.
-	~Spline() = default; ///< Destructeur de la classe <c>Spline</c>.
+	Spline()  = default; ///< Constructeur de la classe <see cref="Spline"/>.
+	~Spline() = default; ///< Destructeur de la classe <see cref="Spline"/>.
 
 	/// <summary>Calibre une PSF 3D spline à partir d'un stack d'images et positions de billes.</summary>
 	/// <param name="stack">Volume brut d'acquisition (stack 3D d'uint16_t).</param>

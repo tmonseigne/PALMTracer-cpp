@@ -75,7 +75,7 @@ void Spline::SetMembers(const Vec3I& dim, const size_t roi, const size_t distanc
 	             StartX            = midBead_.x - HalfWindow,                 // Avec la division entière Start > 0
 	             EndX              = midBead_.x + HalfWindow;                 // Avec la division entière End < roi_
 
-	// Génère la plage d’indices du centre de la ROI de taille maximum 13.
+	// Génère la plage d'indices du centre de la ROI de taille maximum 13.
 	smallXIndices_.clear();             // Remise à 0 du vecteur (en cas d'appels répétés)
 	smallXIndices_.reserve(beadDim_.x); // taille max du range intégralité de la psf récupéré
 	for (size_t i = StartX; i <= EndX; ++i) { smallXIndices_.push_back(i); }
@@ -83,7 +83,7 @@ void Spline::SetMembers(const Vec3I& dim, const size_t roi, const size_t distanc
 	// Calcul de la zone d'interet centrale sur Z.
 	const size_t StartZ = std::max(0, static_cast<int>(midBead_.z - distanceHalf_)),
 	             EndZ   = std::min(static_cast<int>(midBead_.z + distanceHalf_), static_cast<int>(beadDim_.z) - 1);
-	// Génère la plage d’indices des plans autour du centre.
+	// Génère la plage d'indices des plans autour du centre.
 	smallZIndices_.clear();             // Remise à 0 du vecteur (en cas d'appels répétés)
 	smallZIndices_.reserve(beadDim_.z); // taille max du range intégralité de la psf récupéré
 	for (size_t i = StartZ; i <= EndZ; ++i) { smallZIndices_.push_back(i); }
@@ -180,7 +180,7 @@ std::vector<double> Spline::GetPSF(std::vector<std::vector<double>>& beads) cons
 
 	std::vector mu(beadSize_, 0.0);
 	// Fonction locale de calcul de moyenne à travers les billes
-	auto beadMean = [&](const bool update) {
+	const auto BeadMean = [&](const bool update) {
 		#pragma omp parallel for
 		for (int i = 0; i < static_cast<int>(beadSize_); ++i) {
 			double sum   = 0.0;
@@ -199,7 +199,7 @@ std::vector<double> Spline::GetPSF(std::vector<std::vector<double>>& beads) cons
 	};
 
 	//Création de la PSF de référence moyenne sur le volume complet
-	beadMean(false);
+	BeadMean(false);
 
 	// Première passe sur l'intégralité du Z.
 	const auto Shifts = Align(mu, beads, false);
@@ -208,7 +208,7 @@ std::vector<double> Spline::GetPSF(std::vector<std::vector<double>>& beads) cons
 	GetOverlap(BeadsNorm, Shifts, weights, norm, false); // Suppression des outliers
 
 	// Recalcul de la PSF de référence moyenne des billes utilisables sur le volume complet (mais évite d'ajouter des nan)
-	beadMean(true);
+	BeadMean(true);
 
 	// Seconde passe sur le sous-ensemble d'intérêt au niveau du Z.
 	Align(mu, beads, true);                                                            // Alignement basé sur le sous-ensemble d'intérêt au niveau du Z.
@@ -217,7 +217,7 @@ std::vector<double> Spline::GetPSF(std::vector<std::vector<double>>& beads) cons
 	for (size_t i = 0; i < 3; ++i) { GetOverlap(beads, Shifts, weights, norm, true); } // Lancement 3 fois pour mettre à jour le poids plusieurs fois
 	for (auto& b : beads) { matrix::Scale(b, 1 / norm); }                              // Scale des billes
 
-	beadMean(false);
+	BeadMean(false);
 	return mu;
 }
 
@@ -229,8 +229,9 @@ std::vector<Vec3D> Spline::Align(const std::vector<double>& ref, std::vector<std
 	const auto SubRef    = matrix::ExtractSubVolume(ref, beadDim_, smallXIndices_, smallXIndices_, smallZ ? smallZIndices_ : zIndices_);
 	const Vec3I SmallDim = {.x = smallBeadDim_.x, .y = smallBeadDim_.y, .z = smallZ ? smallBeadDim_.z : beadDim_.z};
 
-	#pragma omp parallel for
-	for (int i = 0; i < static_cast<int>(beads.size()); ++i) { // Pour chaque bille
+	//#pragma omp parallel for ATTENTION: FFTW planning/exécution non thread-safe -> boucle sérielle (temporaire)
+	//for (int i = 0; i < static_cast<int>(beads.size()); ++i) { // Pour chaque bille
+	for (size_t i = 0; i < beads.size(); ++i) { // Pour chaque bille
 		const Interpolation3D Interp(interpolation_mode::cubic_weight, true);
 		// Stocker la sous-image
 		const auto SubB = matrix::ExtractSubVolume(beads[i], beadDim_, smallXIndices_, smallXIndices_, smallZ ? smallZIndices_ : zIndices_);
@@ -246,12 +247,12 @@ std::vector<std::vector<double>> Spline::SoftNormalization(const std::vector<std
 	const size_t CenterSize              = std::min<size_t>(3, midBead_.x);
 	std::vector<std::vector<double>> out = beads;
 
-	// Génère la plage d’indices du centre de la ROI de taille 7.
+	// Génère la plage d'indices du centre de la ROI de taille 7.
 	std::vector<size_t> xr;
 	xr.reserve(7);
 	for (size_t i = midBead_.x - CenterSize; i <= midBead_.x + CenterSize; ++i) { xr.push_back(i); }
 
-	// 4 iterations de la soft normalisation
+	// 4 itérations de la soft normalisation
 	for (size_t iter = 0; iter < 4; ++iter) {
 		constexpr double QuantileRatio = 0.75;
 		std::vector meanVolume(beadSize_, 0.0);
@@ -270,8 +271,10 @@ std::vector<std::vector<double>> Spline::SoftNormalization(const std::vector<std
 			meanVolume[i] = validCount[i] > 0 ? meanVolume[i] / static_cast<double>(validCount[i]) : std::numeric_limits<double>::quiet_NaN();
 		}
 
-		auto subMean     = matrix::ExtractSubVolume(meanVolume, beadDim_, xr, xr, smallZIndices_);
-		const double Q75 = matrix::Quantile(subMean, QuantileRatio); // Calcul du Quantile
+		auto subMean = matrix::ExtractSubVolume(meanVolume, beadDim_, xr, xr, smallZIndices_);
+		double q75   = matrix::Quantile(subMean, QuantileRatio);                     // Calcul du Quantile
+		if (!std::isfinite(q75)) { q75 = -std::numeric_limits<double>::infinity(); } // Si le quantile est invalide (NaN/inf) ⇾ fallback très permissif
+
 
 		// Mise à jour des billes
 		for (auto& b : out) {
@@ -282,13 +285,18 @@ std::vector<std::vector<double>> Spline::SoftNormalization(const std::vector<std
 			std::vector<double> filtered;
 			filtered.reserve(sub.size());
 			for (size_t i = 0; i < sub.size(); ++i) {
-				if (std::isfinite(sub[i]) && !std::isnan(sub[i]) && std::isfinite(subMean[i]) && !std::isnan(subMean[i]) && subMean[i] > Q75) {
+				if (std::isfinite(sub[i]) && !std::isnan(sub[i]) && std::isfinite(subMean[i]) && !std::isnan(subMean[i]) && subMean[i] > q75) {
 					filtered.push_back(sub[i] / subMean[i]);
 				}
 			}
 
-			const double Factor = matrix::Median(filtered);
-			if (Factor > 0) { matrix::Scale(b, 1.0 / Factor); }
+			// Si aucune valeur retenue -> ne pas normaliser cette bille (Factor=1)
+			double factor = 1.0;
+			if (!filtered.empty()) {
+				factor = matrix::Median(filtered);
+				if (!(factor > 0.0) || !std::isfinite(factor)) { factor = 1.0; }
+			}
+			if (factor != 1.0) { matrix::Scale(b, 1.0 / factor); }
 		}
 	}
 	return out;
@@ -317,6 +325,8 @@ void Spline::GetOverlap(const std::vector<std::vector<double>>& beads, const std
 		for (size_t j = 0; j < SmallStackSize; ++j) { ref[j] += weights[i] * subBeads[i][j]; }
 		totalWeight += weights[i];
 	}
+
+	if (!(totalWeight > 0.0) || !std::isfinite(totalWeight)) { totalWeight = 1.0; } // Fallback : éviter le /0
 	matrix::Scale(ref, 1.0 / totalWeight);
 
 	// Corrélation croisée normalisée
@@ -336,8 +346,9 @@ void Spline::GetOverlap(const std::vector<std::vector<double>>& beads, const std
 		cc[i] = valid * (sumD / (sumR * sumB));
 	}
 
-	// Normalisation d’amplitude
+	// Normalisation d'amplitude
 	norm = matrix::Max(ref);
+	if (!(norm > 0.0) || !std::isfinite(norm)) { norm = 1.0; } // éviter division par 0, sur volumes triviaux
 
 	Vec3I cropDim = SmallDim;
 	matrix::Crop(ref, cropDim, true, true, false);
@@ -349,7 +360,7 @@ void Spline::GetOverlap(const std::vector<std::vector<double>>& beads, const std
 		matrix::Scale(bead, 1.0 / norm);
 	}
 
-	// RMS de l’erreur (res)
+	// RMS de l'erreur (res)
 	std::vector rms(Nbeads, 0.0);
 	for (size_t i = 0; i < Nbeads; ++i) {
 		if (shift[i].x <= 3 && shift[i].y <= 3) { rms[i] = matrix::RmsDifference(ref, subBeads[i]); }
@@ -381,7 +392,7 @@ void Spline::GetOverlap(const std::vector<std::vector<double>>& beads, const std
 	}
 
 	// Si b est invalide (pas assez de points), fallback complet
-	const double CutOff = std::isfinite(b) ? Mu + 2.0 * b : std::numeric_limits<double>::infinity();
+	const double CutOff = std::isfinite(b) ? Mu + (2.0 * b) : std::numeric_limits<double>::infinity();
 
 	// Maj des bons indices et poids finaux
 	for (size_t i = 0; i < Nbeads; ++i) { weights[i] = (std::isnan(rms[i]) || rms[i] > CutOff) ? std::numeric_limits<double>::quiet_NaN() : 1.0 / rms[i]; }

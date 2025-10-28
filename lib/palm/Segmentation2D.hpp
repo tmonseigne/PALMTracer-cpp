@@ -38,7 +38,7 @@ public:
 	/// <param name="ratio">Seuil relatif utilisé pour filtrer les germes faibles (si 0, le filtrage est ignoré).</param>
 	Segmentation2D(const ATrous& decomposition, double threshold, double ratio);
 
-	/// <summary></summary>
+	/// <summary>Libère les cartes et les mesures des régions.</summary>
 	~Segmentation2D() = default;
 
 	/// <summary>Calcule les statistiques par structure à partir de l'image d'intensité et de la segmentation.</summary>

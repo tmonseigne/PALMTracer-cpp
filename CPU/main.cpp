@@ -13,7 +13,7 @@
 //-------------------------------------------------------------------------------------------------
 extern "C" EXPORT_API
 void CALL_CONV Alignment(const uint16_t* input, uint16_t* output, const uint32_t height,
-                         const uint32_t width, const uint32_t planes, const double* factors, const uint32_t upsampling)
+                              const uint32_t width, const uint32_t planes, const double* factors, const uint32_t upsampling)
 {
 	std::array<std::array<double, 10>, 2> f{};
 	size_t idx = 0;
@@ -56,7 +56,7 @@ uint32_t CALL_CONV Tracking(const double* pointsList, double* trc, const double 
 {
 	const auto Param = new palm_tracer::Parameters();
 
-	Param->maxSpeed_       = maxSpeed;
+	Param->maxSpeed_ = maxSpeed;
 	Param->costBirthDeath_ = costBirth;
 
 	palm_tracer::Tracking tracking(pointsList, trc, minLife, decrease / 100.0, nbTimes, Param);
@@ -80,8 +80,8 @@ uint32_t CALL_CONV BlinkingReconnection(const double* input, double* output, con
 //-------------------------------------------------------------------------------------------------
 extern "C" EXPORT_API
 bool CALL_CONV TracksCompute(const double* input, double* outputMSD, double* outputInd, double* outputFit, const uint32_t nRow,
-                             const bool isMSD, const bool isInd, const bool is3D,
-                             const double pixelSize, const double exposureTime, const uint32_t fitMode, const double* fitParams)
+                                  const bool isMSD, const bool isInd, const bool is3D,
+                                  const double pixelSize, const double exposureTime, const uint32_t fitMode, const double* fitParams)
 {
 	palm_tracer::ComputesParams p = {
 		.mode = palm_tracer::fit_mode::linear,

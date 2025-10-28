@@ -25,14 +25,14 @@ namespace palm_tracer {
 /// - soit l'application directe de coefficients pré-calculés.
 class Alignment {
 public:
-	/// <summary>Constructeur de la classe <c>Alignment</c>.</summary>
+	/// <summary>Constructeur de la classe <see cref="Alignment"/>.</summary>
 	Alignment() = default;
-	/// <summary>Destructeur de la classe <c>Alignment</c>.</summary>
+	/// <summary>Destructeur de la classe <see cref="Alignment"/>.</summary>
 	~Alignment() = default;
 
 	/// <summary>Mode d'alignement avec calcul des coefficients à partir d'images de référence.</summary>
 	/// <param name="highSNR">Image de référence (alignée) avec un haut rapport signal/bruit.</param>
-	/// <param name="lowSNR">Image de référence (désalignée) avec un haut faible signal/bruit.</param>
+	/// <param name="lowSNR">Image de référence (désalignée) avec un faible rapport signal/bruit.</param>
 	/// <param name="input">Données d'entrée (pile d'images à réaligner).</param>
 	/// <param name="output">Pointeur vers la zone mémoire de sortie (même taille que `input`).</param>
 	/// <param name="dim">Dimensions du volume 3D (width=X, height=Y, depth=Z).</param>
@@ -55,16 +55,16 @@ protected:
 		double weight; ///< Poids associé au pixel source.
 	};
 
-	const uint16_t *highSNR_{},                           ///< Image de référence alignée (fort SNR).
-	               *lowSNR_{},                            ///< Image de référence désalignée (faible SNR).
-	               *input_{};                             ///< Pointeur vers la pile d'entrée à aligner.
-	uint16_t* output_{};                                  ///< Pointeur vers la zone de sortie (résultat de l'alignement).
-	Vec3I dim_{};                                         ///< Dimensions du volume 3D (width=X, height=Y, depth=Z).
-	size_t sizeIm_{},                                     ///< Nombre total de pixels d'une image (height × width).
-	       sizeStack_{},                                  ///< Nombre total de pixels (height × width × planes).
-	       upsampling_{},                                 ///< Taux de suréchantillonnage.
-	       upsampling2_{};                                ///< Taux de suréchantillonnage au carré.
-	std::array<std::array<double, 10>, 2> factors_{};     ///< Coefficients du modèle de déformation polynomiale.
+	const uint16_t *highSNR_{},                       ///< Image de référence alignée (fort SNR).
+	               *lowSNR_{},                        ///< Image de référence désalignée (faible SNR).
+	               *input_{};                         ///< Pointeur vers la pile d'entrée à aligner.
+	uint16_t* output_{};                              ///< Pointeur vers la zone de sortie (résultat de l'alignement).
+	Vec3I dim_{};                                     ///< Dimensions du volume 3D (width=X, height=Y, depth=Z).
+	size_t sizeIm_{},                                 ///< Nombre total de pixels d'une image (height × width).
+	       sizeStack_{},                              ///< Nombre total de pixels (height × width × planes).
+	       upsampling_{},                             ///< Taux de suréchantillonnage.
+	       upsampling2_{};                            ///< Taux de suréchantillonnage au carré.
+	std::array<std::array<double, 10>, 2> factors_{}; ///< Coefficients du modèle de déformation polynomiale.
 	std::vector<std::vector<Contribution>> transformMap_; ///< Carte de transformation pré-calculée (chaque pixel cible contiendra une liste de contributions).
 
 	/// <summary>Initialise la mémoire de sortie à 0.</summary>
@@ -87,7 +87,8 @@ protected:
 
 	/// <summary>>Pré-calcul des contributions pour chaque pixel cible en fonction de la déformation pour une interpolation plus rapide.
 	///
-	/// Cette carte contient, pour chaque pixel de l’image cible, les coordonnées sources correspondantes ainsi que les poids associés à l’interpolation.</summary>
+	/// Cette carte contient, pour chaque pixel de l'image cible, les coordonnées sources correspondantes ainsi que les poids associés à
+	/// l'interpolation.</summary>
 	/// <remarks>Utilise un splatting inverse avec suréchantillonnage.</remarks>
 	void precomputeTransformMap();
 

@@ -21,7 +21,7 @@
 namespace palm_tracer {
 /// <summary>Mode d'ajustement.</summary>
 enum class fit_mode : uint8_t {
-	none,              ///< Aucun Ajustement.
+	none,              ///< Aucun ajustement.
 	gaussian_2d_fixed, ///< Ajustement Gaussien 2D avec Sigma fixé (uniquement X et Y).
 	gaussian_2d_sigma, ///< Ajustement Gaussien 2D avec calcul du Sigma.
 	gaussian_3d_fixed, ///< Ajustement Gaussien 3D avec Theta fixé et calcul du Sigma sur X et Y.

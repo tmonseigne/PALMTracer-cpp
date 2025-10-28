@@ -1,7 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file TracksFit.hpp
-/// <summary>Classe d’ajustement non linéaire (Levenberg–Marquardt) pour séries 1D.
+/// <summary>Classe d'ajustement non linéaire (Levenberg–Marquardt) pour séries 1D.
 /// </summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.0.
@@ -42,7 +42,7 @@ public:
 	/// </remarks>
 	void SetMode(const ComputesParams& p);
 
-	/// <summary>Définit la longueur de fenêtre <c>fitLength_</c> et alloue les buffers de données associés.</summary>
+	/// <summary>Définit la longueur de fenêtre <see cref="fitLength_"/> et alloue les buffers de données associés.</summary>
 	/// <param name="p">Paramètres de configuration des calculs.</param>
 	/// <remarks>
 	/// - Redimensionne  <c>x_</c>, <c>y_</c>, <c>f_</c>, à <c>fitLength_</c>.\n
@@ -72,25 +72,25 @@ public:
 protected:
 	fit_mode mode_    = fit_mode::linear;     ///< Mode de fitting utilisé
 	size_t pSize_     = 0,                    ///< Nombre total de paramètres du modèle.
-	       fitLength_ = 0;                    ///< Taille de la fenêtre d'analyse
+	       fitLength_     = 0;                       ///< Taille de la fenêtre d'analyse.
 	bool hasBlink_    = false;                ///< Indique si un scintillement a été détecté.
-	std::vector<double> x_,                   ///< Compteur de 1 à fitLength_.
+	std::vector<double> x_,                          ///< Compteur de 1 à <see cref="fitLength_"/>.
 	                    y_,                   ///< Valeurs valides dans la fenêtre initiale.
-	                    p_,                   ///< Paramètres du modèle
+	                    p_,                          ///< Paramètres du modèle.
 	                    pTry_,                ///< Paramètres temporaires du modèle lors des essais.
 	                    beta_,                ///< Vecteur d’incrément des paramètres Δp (taille pSize_).
 	                    f_;                   ///< Résultat pour chaque élément de la fonction de fitting avec les paramètres du modèle.
 	std::vector<std::vector<double>> alpha_,  ///< Matrice augmentée de LM.
-	                                 alphaR_, ///< Matrice des multiplicateurs d’élimination gaussienne.
+	                                 alphaR_,        ///< Matrice des multiplicateurs d'élimination gaussienne.
 	                                 df_;     ///< Résultat pour chaque élément de la dérivée de la fonction de fitting avec les paramètres du modèle.
 
-	static constexpr double LAMBDA_FACTOR_LOW  = 2,          ///< factor multiplicatif de lambda minimal
-	                        LAMBDA_FACTOR_HIGH = 10,         ///< factor multiplicatif de lambda maximal
+	static constexpr double LAMBDA_FACTOR_LOW  = 2,          ///< factor multiplicatif de lambda minimal.
+	                        LAMBDA_FACTOR_HIGH = 10,         ///< factor multiplicatif de lambda maximal.
 	                        EPSILON_ERR        = 2 * 1e-6,   ///< Seuil de convergence.
 	                        EPSILON_MU         = 10,         ///< Seuil pour mu.
 	                        EPSILON_RHO        = 0.001,      ///< Seuil pour Rho.
 	                        EPSILON_STEP       = 1e-6,       ///< Seuil pour un pas trop faible.
-	                        EPSILON_ERR_STOP   = 1e-6;       ///< Seuil pour une nouvelle erreur trop faible.
+	                        EPSILON_ERR_STOP   = 1e-6;       ///< Seuil sur la moyenne des carrés des résidus acceptés.
 	static constexpr size_t N_ITER             = 500;        ///< Nombre maximal d'itérations autorisées dans l'algorithme d'optimisation.
 	static constexpr size_t N_K                = N_ITER / 4; ///< Nombre maximal d'itérations ayant entrainé une mise à jour du modèle.
 
@@ -111,8 +111,8 @@ protected:
 
 	/// <summary>Vérifie la validité minimale de l’entrée <c>input</c> vis-à-vis du <c>fit_mode</c> et de <c>fitLength_</c>.\n
 	/// Écrit un diagnostic sur <c>std::cerr</c> en cas d’échec.</summary>
-	/// <param name="input">Série d’observations (ex. MSD). Seuls les <c>fitLength_</c> premiers éléments sont requis.</param>
-	/// <returns><c>true</c> si l’entrée est compatible ; <c>false</c> sinon.</returns>
+	/// <param name="input">Série d'observations (ex. MSD). Seuls les <see cref="fitLength_"/> premiers éléments sont requis.</param>
+	/// <returns><c>true</c> si l'entrée est compatible ; <c>false</c> sinon.</returns>
 	/// <remarks>
 	/// Conditions vérifiées :\n
 	/// - <c>fitLength_</c> \f$\ge\f$ 2.\n
@@ -126,7 +126,7 @@ protected:
 	/// <summary>
 	/// Remplit <c>X</c> et <c>Y</c> à partir de l'<c>input</c> (ex. MSD) en conservant les valeurs strictement supérieures à -1.\n
 	/// Et en « tassant » <c>Y</c> (et implicitement <c>X</c>) pour supprimer les trous (blinking).</summary>
-	/// <param name="input">Série d’entrées de longueur supérieure ou égale à <c>fitLength_</c>. Les valeurs supérieures à -1 sont considérées valides.</param>
+	/// <param name="input">Série d'entrées de longueur supérieure ou égale à <see cref="fitLength_"/>. Les valeurs supérieures à <c>-1</c> sont considérées valides.</param>
 	/// <remarks>
 	/// - Pour <c>i=0 .. fitLength_ - 1</c> : \f$X[i] \leftarrow i+1\f$ ; si \f$input[i] > -1\f$ alors \f$Y[write] \leftarrow input[i]\f$, sinon l’élément est sauté.\n
 	/// - Met à jour <c>nY_ = fitLength_ - (nombre de sauts)/c>.\n
@@ -177,7 +177,7 @@ protected:
 	/// </remarks>
 	void deriv();
 
-	/// <summary>Construit la matrice augmentée <c>alpha_</c> pour un pas de Levenberg–Marquardt, à partir de la prédiction <c>f_</c> et du Jacobien <c>df_</c>.</summary>
+	/// <summary>Construit la matrice augmentée <see cref="alpha_"/> pour un pas de Levenberg–Marquardt, à partir de la prédiction <see cref="f_"/> et du Jacobien <see cref="df_"/>.</summary>
 	/// <param name="lambda">Paramètre de Levenberg–Marquardt (\f$\lambda \ge 0\f$). La diagonale est multipliée par \f$(1+\lambda)\f$.</param>
 	/// <remarks>On forme la matrice de taille <c>pSize_ × (pSize_ + 1)</c> :
 	/// \f[
@@ -198,7 +198,7 @@ protected:
 	bool computeBeta();
 
 	/// <summary>Effectue un pivoteo parcial escalado (pivot partiel échelonné) sur la matrice augmentée <c>alpha_</c> pour le système linéaire courant, en prenant <c>index</c> comme ligne de départ.</summary>
-	/// <param name="index">Ligne de départ. Doit vérifier <c>index < pSize_</c>.</param>
+	/// <param name="index">Ligne de départ. Doit vérifier <c><paramref name="index"/> < <see cref="pSize_"/></c>.</param>
 	/// <remarks>La matrice <c>alpha_</c> est supposée augmentée : <c>alpha_.cols() == pSize_ + 1</c>.\n
 	/// L’algorithme :\n
 	/// 1) Pour chaque ligne <c>i ∈ [index, pSize_-1]</c>, on calcule <c>m[i-index] = max_j |alpha_(i,j)|</c> pour <c>j ∈ [index, pSize_-1]</c>.\n

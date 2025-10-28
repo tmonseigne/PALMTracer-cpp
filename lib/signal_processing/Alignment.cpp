@@ -61,19 +61,19 @@ void Alignment::computeCoord(const double oldX, const double oldY, double& newX,
 	             X3  = X2 * oldX,
 	             Y3  = Y2 * oldY;
 
-	newX = factors_[0][0] * X3 + factors_[0][1] * Y3 + factors_[0][2] * X2Y + factors_[0][3] * XY2 +
-	       factors_[0][4] * X2 + factors_[0][5] * Y2 + factors_[0][6] * XY +
-	       factors_[0][7] * oldX + factors_[0][8] * oldY + factors_[0][9];
+	newX = (factors_[0][0] * X3) + (factors_[0][1] * Y3) + (factors_[0][2] * X2Y) + (factors_[0][3] * XY2) +
+	       (factors_[0][4] * X2) + (factors_[0][5] * Y2) + (factors_[0][6] * XY) +
+	       (factors_[0][7] * oldX) + (factors_[0][8] * oldY) + factors_[0][9];
 
-	newY = factors_[1][0] * X3 + factors_[1][1] * Y3 + factors_[1][2] * X2Y + factors_[1][3] * XY2 +
-	       factors_[1][4] * X2 + factors_[1][5] * Y2 + factors_[1][6] * XY +
-	       factors_[1][7] * oldX + factors_[1][8] * oldY + factors_[1][9];
+	newY = (factors_[1][0] * X3) + (factors_[1][1] * Y3) + (factors_[1][2] * X2Y) + (factors_[1][3] * XY2) +
+	       (factors_[1][4] * X2) + (factors_[1][5] * Y2) + (factors_[1][6] * XY) +
+	       (factors_[1][7] * oldX) + (factors_[1][8] * oldY) + factors_[1][9];
 }
 
 //-------------------------------------------------------------------------------------------------
 void Alignment::align()
 {
-	omp_set_dynamic(1); // Autorise l’adaptation automatique du nombre de threads.
+	omp_set_dynamic(1); // Autorise l'adaptation automatique du nombre de threads.
 	initOutput();
 	precomputeTransformMap();
 	applyTransform();
@@ -114,11 +114,11 @@ void Alignment::precomputeTransformMap()
 			const size_t Ymin = static_cast<size_t>(std::max(0.0, std::floor(y0))) * upsampling_;
 			const size_t Ymax = static_cast<size_t>(std::min(static_cast<double>(dim_.y - 1), std::ceil(y1))) * upsampling_;
 
-			for (size_t j = Ymin; j <= Ymax; ++j) {
-				const double Ypix      = static_cast<double>(j) * Step;
-				const size_t RowdstIdx = j * UpW;
-				for (size_t i = Xmin; i <= Xmax; ++i) {
-					const double Xpix = static_cast<double>(i) * Step;
+				for (size_t j = Ymin; j <= Ymax; ++j) {
+					const double Ypix      = static_cast<double>(j) * Step;
+					const size_t RowdstIdx = j * UpW;
+					for (size_t i = Xmin; i <= Xmax; ++i) {
+						const double Xpix = static_cast<double>(i) * Step;
 					std::vector<Vec2D> clipped;
 					clipPolygon(P, clipped, Xpix, Ypix, Step);
 					if (!clipped.empty()) {
@@ -156,7 +156,7 @@ void Alignment::clipPolygon(const std::vector<Vec2D>& poly, std::vector<Vec2D>& 
 {
 	const double Xmax = xmin + pixelSize, Ymax = ymin + pixelSize;
 
-	auto inside = [](const Vec2D& c, const int edge, const double bound) {
+	const auto inside = [](const Vec2D& c, const int edge, const double bound) {
 		switch (edge) {
 			case 0: return c.x >= bound; // left
 			case 1: return c.x <= bound; // right
@@ -166,9 +166,9 @@ void Alignment::clipPolygon(const std::vector<Vec2D>& poly, std::vector<Vec2D>& 
 		}
 	};
 
-	auto intersect = [](const Vec2D& a, const Vec2D& b, const int edge, const double bound) {
-		if (edge < 2) { return Vec2D{.x = bound, .y = a.y + (b.y - a.y) * (bound - a.x) / (b.x - a.x)}; } // vertical clip
-		return Vec2D{.x = a.x + (b.x - a.x) * (bound - a.y) / (b.y - a.y), .y = bound};                   // horizontal clip
+	const auto intersect = [](const Vec2D& a, const Vec2D& b, const int edge, const double bound) {
+		if (edge < 2) { return Vec2D{.x = bound, .y = a.y + ((b.y - a.y) * (bound - a.x) / (b.x - a.x))}; } // vertical clip
+		return Vec2D{.x = a.x + ((b.x - a.x) * (bound - a.y) / (b.y - a.y)), .y = bound};                   // horizontal clip
 	};
 
 	clipped.reserve(4);
@@ -216,7 +216,7 @@ double Alignment::getArea(const std::vector<Vec2D>& poly) const
 	for (size_t i = 0; i < N; ++i) {
 		const auto& [x0, y0] = poly[i];
 		const auto& [x1, y1] = poly[(i + 1) % N];
-		area += x0 * y1 - x1 * y0;
+		area += (x0 * y1) - (x1 * y0);
 	}
 	return 0.5 * static_cast<double>(upsampling2_) * std::abs(area);
 }

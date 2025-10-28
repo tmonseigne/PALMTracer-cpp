@@ -23,7 +23,8 @@ void TracksFit::SetMode(const ComputesParams& p)
 	// Récupération du Fit length et allocation des tableaux dépendant de la taille de la fenêtre
 	SetFitLength(p);
 
-	// Allocation des tableaux dépendant du nombre de paramètres, l'utilisation de Assign qui remet à 0 les éléments au lieu du resize qui ne met à 0 que les nouveaux.
+	// Allocation des tableaux dépendant du nombre de paramètres, l'utilisation de Assign qui remet à 0 les éléments au lieu du resize qui ne met à 0 que les
+	// nouveaux.
 	p_.assign(pSize_, 0.0);
 	alpha_.assign(pSize_, std::vector(pSize_ + 1, 0.0)); // Attention Alpha possede N lignes et N + 1 colonnes
 	alphaR_.assign(pSize_, std::vector(pSize_, 0.0));    // Attention Alpha possede N lignes et N + 1 colonnes
@@ -95,8 +96,8 @@ double TracksFit::Fit(const std::vector<double>& input)
 		// Critères d'arrêts
 		double m = 0.0;
 		for (size_t i = 0; i < pSize_; ++i) { m = std::max(m, std::abs(beta_[i]) / std::max(std::abs(p_[i]), 1e-12)); }
-		if (iteration >= 2) {                                                           // Si on est déjà à 2 iterations
-			if (m < EPSILON_STEP) { break; }                                            // Si le pas est trop faible
+		if (iteration >= 2) {                                                                                     // Si on est déjà à 2 itérations
+			if (m < EPSILON_STEP) { break; }                                                                      // Si le pas est trop faible
 			if (errOld / static_cast<double>(fitLength_) < EPSILON_ERR_STOP) { break; } // Si l'erreur est trop faible
 		}
 	}
@@ -206,17 +207,17 @@ void TracksFit::base(const std::vector<double>& p)
 	switch (mode_) {
 		case fit_mode::linear: { // p = [a, b],  f(x) = a * x + b
 			const double A = p[0], B = p[1];
-			for (size_t i = 0; i < fitLength_; ++i) { f_[i] = A * x_[i] + B; }
+			for (size_t i = 0; i < fitLength_; ++i) { f_[i] = (A * x_[i]) + B; }
 			break;
 		}
 		case fit_mode::power: { // p = [α, a, b],  f(x) = a * x^α + b
 			const double P = p[0], A = p[1], B = p[2];
-			for (size_t i = 0; i < fitLength_; ++i) { f_[i] = A * std::pow(x_[i], P) + B; }
+			for (size_t i = 0; i < fitLength_; ++i) { f_[i] = (A * std::pow(x_[i], P)) + B; }
 			break;
 		}
 		case fit_mode::exponential: { // p = [X0, a, Tau, b],  f(x) = (b - a) * exp(-(x - x_0)/(tau)) + a
 			const double X0 = p[0], A = p[1], Tau = p[2], Factor = p[3] - A;
-			for (size_t i = 0; i < fitLength_; ++i) { f_[i] = Factor * std::exp(-(x_[i] - X0) / Tau) + A; }
+			for (size_t i = 0; i < fitLength_; ++i) { f_[i] = (Factor * std::exp(-(x_[i] - X0) / Tau)) + A; }
 			break;
 		}
 	}
@@ -332,9 +333,9 @@ void TracksFit::pivot(const size_t index)
 	for (size_t i = index + 1, k = 1; i < pSize_; ++i, ++k) {
 		if (max >= maxRow[k]) { continue; }
 		// Échanger toutes les colonnes de index .. pSize_ (incluant RHS à la colonne pSize_)
-		auto a = std::span(alpha_[index]).subspan(index);
-		auto b = std::span(alpha_[i]).subspan(index);
-		std::ranges::swap_ranges(a, b);
+		const auto A = std::span(alpha_[index]).subspan(index);
+		const auto B = std::span(alpha_[i]).subspan(index);
+		std::ranges::swap_ranges(A, B);
 		max = maxRow[k];
 	}
 }
@@ -342,7 +343,7 @@ void TracksFit::pivot(const size_t index)
 //-------------------------------------------------------------------------------------------------
 double TracksFit::computeR2(const std::vector<double>& p)
 {
-	base(p); // Calcules la prédiction f_ à partir des paramètres
+	base(p); // Calcule la prédiction f_ à partir des paramètres
 	if (fitLength_ == 0) { return std::numeric_limits<double>::quiet_NaN(); }
 
 	// Moyenne de Y.

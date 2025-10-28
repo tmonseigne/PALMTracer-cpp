@@ -8,7 +8,7 @@
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
 ///
 /// \details
-/// Cette bibliothèque propose des fonctions inline pour calculer :
+/// Cette bibliothèque proposé des fonctions inline pour calculer :
 /// - la FFT 3D directe d'un volume réel (double),
 /// - la FFT 3D inverse d'un volume complexe,
 /// - le produit de Fourier croisé entre deux volumes FFTés,
@@ -88,14 +88,14 @@ inline void FFT3D(const std::vector<double>& in, std::vector<std::complex<double
 			for (size_t x = 0; x < dim.x; ++x) {
 				// Extraire colonne Z pour ce (x, y)
 				for (size_t z = 0; z < dim.z; ++z) {
-					tempZ[z][0] = out[z * Sp + y * dim.x + x].real();
-					tempZ[z][1] = out[z * Sp + y * dim.x + x].imag();
+					tempZ[z][0] = out[(z * Sp) + (y * dim.x) + x].real();
+					tempZ[z][1] = out[(z * Sp) + (y * dim.x) + x].imag();
 				}
 
 				fftw_execute(plan1D);
 
 				// Écrire le résultat
-				for (size_t z = 0; z < dim.z; ++z) { out[z * Sp + y * dim.x + x] = std::complex(bufferZ[z][0], bufferZ[z][1]); }
+				for (size_t z = 0; z < dim.z; ++z) { out[(z * Sp) + (y * dim.x) + x] = std::complex(bufferZ[z][0], bufferZ[z][1]); }
 			}
 		}
 		fftw_destroy_plan(plan1D);
@@ -105,7 +105,6 @@ inline void FFT3D(const std::vector<double>& in, std::vector<std::complex<double
 }
 
 //-------------------------------------------------------------------------------------------------
-
 /// <summary>Calcule la transformée de Fourier 3D inverse (iFFT) d'un volume complexe.</summary>
 /// <param name="in">Volume complexe en entrée (FFT directe préalablement calculée), taille z*y*x.</param>
 /// <param name="out">Volume réel en sortie (normalisé par la taille totale), taille z*y*x.</param>

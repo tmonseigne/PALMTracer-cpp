@@ -7,7 +7,7 @@
 /// \version 1.0.
 /// \date 16/05/2025.
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
-/// \remarks Ce code est basé sur celui de SMAP <a href="https://github.com/jries/SMAP">github.com/jries/SMAP</a>.
+/// <remarks>Ce code est basé sur celui de SMAP <a href="https://github.com/jries/SMAP">github.com/jries/SMAP</a>.</remarks>
 ///
 ///-------------------------------------------------------------------------------------------------
 
@@ -75,18 +75,16 @@ public:
 	/// <returns>Décallage 3D subpixel estimé.</returns>
 	[[nodiscard]] Vec3D GetShift(const std::vector<double>& ref, const std::vector<double>& target, const Vec3I& dim) const;
 
-	/// <summary>Recherche la position subvoxel du maximum local d’un volume 3D par interpolation locale.</summary>
+	/// <summary>Recherche la position subvoxel du maximum local d'un volume 3D par interpolation locale.</summary>
 	/// <param name="volume">Vecteur linéarisé représentant un volume 3D en mémoire ligne-colonne-plan (X-Y-Z).</param>
 	/// <param name="dim">Dimensions du volume source (width=X, height=Y, depth=Z).</param>
 	/// <param name="pos">Position entière estimée du maximum [x, y, z].</param>
-	/// <param name="delta">Pas d’échantillonnage dans l’interpolation locale.</param>
+	/// <param name="delta">Pas d'échantillonnage dans l'interpolation locale.</param>
 	/// <param name="w">Demi-taille de la fenêtre (1 ⇒ cube 3x3x3).</param>
 	/// <returns>Vecteur (x, y, z) de décalage local subvoxel.</returns>
 	static Vec3D SubpixelMax(const std::vector<double>& volume, const Vec3I& dim, const Vec3D& pos, double delta = 0.05, double w = 1.0);
 
-	/// <summary>Réalise un suréchantillonnage isotrope par un facteur flottant.
-	/// Equivalent à interp3(..., 'method') avec Xq = 1:1/factor:N.
-	/// </summary>
+	/// <summary>Réalise un suréchantillonnage isotrope par un facteur flottant. Équivalent à interp3(..., 'method') avec Xq = 1:1/factor:N.</summary>
 	/// <param name="volume">Vecteur linéarisé représentant un volume 3D en mémoire ligne-colonne-plan (X-Y-Z).</param>
 	/// <param name="dim">Dimensions du volume source (width=X, height=Y, depth=Z).</param>
 	/// <param name="factor">Facteur d'agrandissement (> 1.0), ex: 3.0 pour 3x.</param>

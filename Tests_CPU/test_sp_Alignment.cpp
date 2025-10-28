@@ -7,6 +7,11 @@
 #include "TiffManagement.hpp"
 #include "signal_processing//Alignment.hpp"
 
+// Compatibilité avec les anciennes versions de GoogleTest.
+#ifndef INSTANTIATE_TEST_SUITE_P
+#define INSTANTIATE_TEST_SUITE_P INSTANTIATE_TEST_CASE_P
+#endif
+
 namespace palm_tracer {
 const std::filesystem::path PATH          = std::filesystem::path(__FILE__).parent_path();
 const std::filesystem::path REF_FILE_PATH = PATH / "Input/Alignement_Reference.tiff";
@@ -79,10 +84,6 @@ TEST_P(AlignmentTests, AlignmentCore)
 	SUCCEED();
 }
 
-// Compatibilité avec les anciennes versions de GoogleTest.
-#ifndef INSTANTIATE_TEST_SUITE_P
-#define INSTANTIATE_TEST_SUITE_P INSTANTIATE_TEST_CASE_P
-#endif
 
 INSTANTIATE_TEST_SUITE_P(
 	TestSuites, AlignmentTests,

@@ -35,7 +35,7 @@ void Fitting::initialize()
 //-------------------------------------------------------------------------------------------------
 void Fitting::Fit(const Segmentation2D& segmentation, std::vector<std::array<double, N_LOCALIZATIONS>>& points) const
 {
-	const auto& P = segmentation.Infos();
+	const auto& P      = segmentation.Infos();
 	points.resize(P.size());
 
 	#pragma omp parallel for
@@ -51,9 +51,9 @@ void Fitting::fill(const SegmentationInfo& infos, std::array<double, N_LOCALIZAT
 	point[1] = 0;  // Plane
 	point[2] = 0;  // Index
 	point[3] = -1; // Channel
-	point[4] = x;  // X
-	point[5] = y;  // Y
-	point[6] = z;  // Z
+	point[4] = x; // X
+	point[5] = y; // Y
+	point[6] = z; // Z
 	// Integrated intensity
 	switch (mode_) {
 		case fit_mode::none: point[7] = infos.intensity_;
@@ -65,7 +65,6 @@ void Fitting::fill(const SegmentationInfo& infos, std::array<double, N_LOCALIZAT
 			break;
 		case fit_mode::spline_3d_emccd:
 		case fit_mode::spline_3d_scmos: point[7] = intensity;
-
 			break;
 	}
 
@@ -73,7 +72,7 @@ void Fitting::fill(const SegmentationInfo& infos, std::array<double, N_LOCALIZAT
 	point[9]  = sigmaY;           // Sigma Y
 	point[10] = theta;            // Theta
 	point[11] = rss;              // MSE X, Y
-	point[12] = rssZ;             // MSE Z
+	point[12] = rssZ;             // Indicateur axial ; colonne historique MSE Z.
 	point[13] = intensity;        // Intensity 0
 	point[14] = offset;           // Intensity offset
 	point[15] = infos.intensity_; // Intensity
@@ -92,9 +91,9 @@ void Fitting::preCompute(const size_t x, const size_t y, std::vector<Pixel>& gri
 
 	const int Half = static_cast<int>(roiHalf_);
 	for (int i = -Half; i <= Half; ++i) {
-		const auto Idx = Half + (i + Half) * roi_;
+		const auto Idx = Half + ((i + Half) * roi_);
 		for (int j = -Half; j <= Half; ++j) {
-			grid[j + Idx] = {.x = x + j, .y = y + i, .v = static_cast<double>(image_[x + j + (y + i) * dim_.x])};
+			grid[j + Idx] = {.x = x + j, .y = y + i, .v = static_cast<double>(image_[x + j + ((y + i) * dim_.x)])};
 			min           = std::min(min, grid[j + Idx].v);
 			max           = std::max(max, grid[j + Idx].v);
 		}

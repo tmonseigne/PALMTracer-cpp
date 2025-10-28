@@ -32,12 +32,12 @@ protected:
 	                        EPSILON_2  = 1e-10; ///< avant calcul de la matrice inverse
 
 	Vec3I splineDim_{};          ///< Dimensions de la spline (X, Y, Z)
-	size_t splineSizeXY_{},      ///< Taille totale d’un plan XY. Utilisé pour accéder rapidement aux coefficients.
-	       splineSize_{},        ///< Taille totale de l’ensemble du volume spline.
+	size_t splineSizeXY_{},      ///< Taille totale d'un plan XY. Utilisé pour accéder rapidement aux coefficients.
+	       splineSize_{},        ///< Taille totale de l'ensemble du volume spline.
 	       splineOffset_{};      ///< Offset utilisé pour indexer ou accéder efficacement aux sous-blocs ou aux patchs de la spline.
 	double initZ_{},             ///< Position initiale en Z (origine physique ou de modélisation de la spline en profondeur).
 	       deltaZ_{},            ///< Pas ou résolution entre deux couches Z successives dans la spline.
-	       intensityRatio_{};    ///< Rapport d’intensité entre l’image et le modèle spline (pour corriger une mise à l’échelle ou un gain).
+	       intensityRatio_{};    ///< Rapport d'intensité entre l'image et le modèle spline (pour corriger une mise à l'échelle ou un gain).
 	std::vector<double> coeffs_; ///< Coefficients du modèle spline 3D, stockés de manière linéaire (ordre : [z][y][x]) pour un accès rapide.
 
 	/// <summary>Parse les paramètres reçus pour l'ajustement.</summary>
@@ -54,7 +54,8 @@ protected:
 	/// <param name="p">Vecteur des paramètres de la PSF (offset, intensité, position).</param>
 	/// <param name="dudt">Vecteur des dérivées partielles du modèle par rapport aux paramètres.</param>
 	/// <param name="model">>Valeur du modèle au point considéré.</param>
-	void derivativeSpline(Vec3I& pos, const std::vector<double>& f, const std::array<std::vector<double>, 3>& df, const std::vector<double>& p, std::vector<double>& dudt, double& model) const;
+	void derivativeSpline(Vec3I& pos, const std::vector<double>& f, const std::array<std::vector<double>, 3>& df, const std::vector<double>& p,
+	                      std::vector<double>& dudt, double& model) const;
 
 	/// <summary>Met à jour le jacobien et l'hessienne pour le modèle MLE (Maximum Likelihood Estimation).
 	/// Utilise une vraisemblance basée sur la statistique de Poisson.</summary>

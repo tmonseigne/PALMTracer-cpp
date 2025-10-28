@@ -120,7 +120,7 @@ void Tracking::readPointsList()
 			std::swap(timeNodes_[t].nodes_[indexMax], timeNodes_[t].nodes_[i]);
 		}
 
-		index += (nNodes + 1) * N_IN_PARAMS; //(À vérifier)
+		index += (nNodes + 1) * N_IN_PARAMS; // (À vérifier)
 	}
 
 	//Precompute distance to border

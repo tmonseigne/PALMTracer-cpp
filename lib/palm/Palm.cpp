@@ -36,7 +36,7 @@ int Palm::Processing() const
 	#pragma omp parallel for
 	for (int i = 0; i < static_cast<int>(dim_.z); ++i) { processingPlane(i, allPoints[i]); }
 
-	// Copy et remplissage Remplissage de l'index global, du plan et de l'index par plan
+	// Copie par plan et attribution de l'identifiant global, du plan et de l'index local.
 	size_t count = 0, global = 1;
 	for (int i = 0; i < static_cast<int>(dim_.z); ++i) {
 		size_t local       = 1;
@@ -60,7 +60,7 @@ double Palm::AutoThreshold()
 {
 	omp_set_dynamic(1); // Autorise l’adaptation automatique du nombre de threads.
 	std::vector<std::array<double, N_LOCALIZATIONS>> points;
-	std::vector mask(size_, false); //  Creation du masque binaire (true = masque actif)
+	std::vector mask(size_, false); //  Création du masque binaire (true = masque actif)
 	const double HalfRoi = fitParams_[0] / 2;
 
 	// Calcul de l'écart type initial
@@ -79,7 +79,7 @@ double Palm::AutoThreshold()
 			           Xmax = std::min(dim_.x, static_cast<size_t>(p[4] + HalfRoi)),
 			           Ymin = static_cast<size_t>(std::max(0, static_cast<int>(p[5] - HalfRoi))),
 			           Ymax = std::min(dim_.y, static_cast<size_t>(p[5] + HalfRoi));
-			for (size_t y = Ymin; y < Ymax; ++y) { for (size_t x = Xmin; x < Xmax; ++x) { mask[y * dim_.x + x] = true; } }
+			for (size_t y = Ymin; y < Ymax; ++y) { for (size_t x = Xmin; x < Xmax; ++x) { mask[(y * dim_.x) + x] = true; } }
 		}
 		// Extraction des pixels non masqués (hors ROI)
 		std::vector<double> tmp;
@@ -109,7 +109,7 @@ double Palm::AutoThreshold()
 //-------------------------------------------------------------------------------------------------
 void Palm::processingPlane(const size_t plane, std::vector<std::array<double, N_LOCALIZATIONS>>& points) const
 {
-	const uint16_t* image = stack_ + plane * size_;
+	const uint16_t* image = stack_ + (plane * size_);
 	const Vec2I Dim       = {.x = dim_.x, .y = dim_.y};
 
 	//----- Décomposition en ondelette -----

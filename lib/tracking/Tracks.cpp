@@ -14,7 +14,7 @@ void Tracks::LoadTracking(const double* input, const size_t nRow, const double p
 	// Remise à zéro.
 	t_.clear();
 
-	//Récupération du nombre de trajectoires pour préallouer le tableau
+	// Récupération du nombre de trajectoires pour préallouer le tableau
 	const auto NTracks = static_cast<size_t>(input[(nRow - 1) * N_TRACKING]);
 	t_.reserve(NTracks);
 
@@ -31,14 +31,14 @@ void Tracks::LoadTracking(const double* input, const size_t nRow, const double p
 			currentTrack = TrackId;
 		}
 
-		// Ajout du point (emplace_back = construction in-place)
+			// Ajout du point (emplace_back = construction in-place)
 		const Vec3D PosPx = {.x = input[r + 3], .y = input[r + 4], .z = input[r + 5]};
-		const Vec3D Pos   = {.x = PosPx.x * pixelSize, .y = PosPx.y * pixelSize, .z = PosPx.z};
+			const Vec3D Pos   = {.x = PosPx.x * pixelSize, .y = PosPx.y * pixelSize, .z = PosPx.z};
 		track.emplace_back(Point(static_cast<size_t>(input[r + 2]), // Id
-		                         static_cast<size_t>(input[r + 1]), // Plan
-		                         PosPx,                             // Position en pixel
-		                         Pos,                               // Position
-		                         input[r + 6],                      // Intensité
+		                                 static_cast<size_t>(input[r + 1]), // Plan
+			                                 PosPx,                             // Position en pixel
+			                                 Pos,                               // Position en unités physiques
+		                                 input[r + 6],                      // Intensité
 		                         input[r + 7]));                    // Surface
 	}
 	if (!track.empty()) { t_.push_back(std::move(track)); } // Ne pas oublier d'ajouter la dernière trajectoire
@@ -69,18 +69,18 @@ void Tracks::BlinkingReconnection(const size_t mode, const size_t maxDuration, c
 {
 	if (t_.empty()) { return; }
 	const size_t N = t_.size();
-	std::vector taken(N, false);             // True si l’index appartient déjà à une chaîne (hors tête)
-	std::vector<std::vector<size_t>> chains; // Liste des chaînes d’indices (ex: { [2,4,5], [3], [6,7], ... })
+	std::vector taken(N, false);             // True si l'index appartient déjà à une chaîne (hors tête)
+	std::vector<std::vector<size_t>> chains; // Liste des chaînes d'indices (ex: { [2,4,5], [3], [6,7], ... })
 	chains.reserve(N);                       // Taille maximale possible
 
 	// --- Construction des chaînes d’indices de connexion ---
-	for (size_t head = 0; head < N; ++head) { // Trajectoire à tester
+	for (size_t head = 0; head < N; ++head) {      // Trajectoire à tester
 		if (t_[head].empty()) { continue; }   // Au cas où, mais théoriquement impossible.
-		if (taken[head]) { continue; }        // Trajectoire déjà absorbée par une chaîne précédente
-		std::vector<size_t> chain;            // Nouvelle Trajectoire
-		chain.push_back(head);                // Ajout de la trajectoire initiale
+		if (taken[head]) { continue; }             // Trajectoire déjà absorbée par une chaîne précédente
+		std::vector<size_t> chain;                 // Nouvelle Trajectoire
+		chain.push_back(head);                     // Ajout de la trajectoire initiale
 
-		// On tente d’allonger la chaîne de façon gloutonne
+		// On tente d'allonger la chaîne de façon gloutonne
 		size_t current = head;
 		while (true) {
 			if (t_[current].empty()) { break; }                   // Au cas où, mais théoriquement impossible.
@@ -101,7 +101,7 @@ void Tracks::BlinkingReconnection(const size_t mode, const size_t maxDuration, c
 				             MaxD = getMaxDistance(mode, static_cast<double>(Dp), maxSpeed); // Calcul de la distance maximale.
 				if (D >= bD || D > MaxD) { continue; }                                       // Vérification de validité Spatiale.
 
-				bJ = j;  // Mise à jour de l'élément sélectionné.
+				bJ       = j;
 				bT = Dp; // Mise à jour de la durée (nombre de plan).
 				bD = D;  // Mise à jour de la distance.
 			}
@@ -109,9 +109,9 @@ void Tracks::BlinkingReconnection(const size_t mode, const size_t maxDuration, c
 			if (bJ == std::numeric_limits<size_t>::max()) { break; } // Aucune trajectoire de trouvé, on sort du while
 			chain.push_back(bJ);                                     // Ajout de la trajectoire à la list
 			taken[bJ] = true;                                        // Ajout d'un token "trajectoire prise"
-			current   = bJ;                                          // Mise à jour de la trajectoire courrante (qui est la dernière de la liste)
+			current   = bJ;                                          // Mise à jour de la trajectoire courante (qui est la dernière de la liste)
 		}
-		chains.emplace_back(std::move(chain)); // Ajout de la chaine de trajectoire au tableau final.
+		chains.emplace_back(std::move(chain)); // Ajout de la chaîne de trajectoire au tableau final.
 	}
 
 	// --- Recomposition finale dans un nouveau conteneur, par move-concat ---
@@ -180,7 +180,7 @@ std::vector<std::vector<double>> Tracks::ComputeAllMSD() const
 std::vector<double> Tracks::ComputeInstantDiffusion(const track_t& track, const ComputesParams& p)
 {
 	if (p.fitLength < 1 || p.fitLength > track.size()) { return std::vector<double>{}; }
-	const size_t NPoint     = p.fitLength + 1; // Il faut prendre un point de plus pour avoir un vecteur de fitlength à la fin du clacul du MSD
+	const size_t NPoint     = p.fitLength + 1; // Il faut prendre un point de plus pour avoir un vecteur de fitLength à la fin du calcul du MSD
 	const double SlopeRatio = (p.is3D ? 6.0 : 4.0) * p.exposureTime; // 2*d*Δt
 	const auto N            = track.size() - (p.fitLength); // Nombre de points moins la taille de la fenêtre (-1) si Nt = 3, Fit = 2, Np = 3 ⇒ N = 1
 	std::vector res(N, -1.0);
@@ -190,7 +190,7 @@ std::vector<double> Tracks::ComputeInstantDiffusion(const track_t& track, const 
 	#pragma omp parallel for
 	for (int i = 0; i < static_cast<int>(N); ++i) {
 		TracksFit fit(fitP);
-		auto msd = ComputeMSD(track, i, i + NPoint);               // Il faut prendre un point de plus pour avoir un vecteur de fitlength à la fin
+		auto msd = ComputeMSD(track, i, i + NPoint);               // Il faut prendre un point de plus pour avoir un vecteur de fitLength à la fin
 		if (msd.size() > p.fitLength) { msd.resize(p.fitLength); } // En cas de blinking, on supprime les lag plus long que fitLength
 		if (msd.size() < p.fitLength) { res[i] = -1; }             // En cas de fenêtre plus courte, mais impossible géré en amont
 		else {
@@ -225,7 +225,7 @@ std::vector<double> Tracks::ComputeFitMetrics(const track_t& track, const Comput
 	const auto MSD          = ComputeMSD(track);                     // Calcul du MSD
 	const double SlopeRatio = (p.is3D ? 6.0 : 4.0) * p.exposureTime; // 2*d*Δt
 
-	// Fit lineaire des N premiers (avec fitlength p[0])
+	// Fit linéaire des N premiers (avec fitLength p[0])
 	auto fitP = p;
 	fitP.mode = fit_mode::linear;
 	TracksFit fit(fitP);
@@ -234,7 +234,7 @@ std::vector<double> Tracks::ComputeFitMetrics(const track_t& track, const Comput
 	// Une erreur négative indique un problème durant le fitting, un blinking invalide la fenêtre de base
 	if ((err < 0) || fit.HasBlink()) { return std::vector<double>{}; }
 
-	double s = pFit[0] / SlopeRatio; // Pente
+	double s   = pFit[0] / SlopeRatio; // Pente
 	res[0]   = s < INSTANT_DIFFUSION_MIN ? INSTANT_DIFFUSION_MIN : s;
 	res[1]   = pFit[1];
 	res[2]   = err;
@@ -246,13 +246,13 @@ std::vector<double> Tracks::ComputeFitMetrics(const track_t& track, const Comput
 	fit.SetMode(fitP);
 	err  = fit.Fit(MSD);
 	pFit = fit.GetP();
-	if (err < 0) { return std::vector<double>{}; } // Si echec, on arrête.
-	//(ici le blinking est autorisé, on fait toute la trajectoire, il y en aura forcément en cas de reconnexion)
+	if (err < 0) { return std::vector<double>{}; } // Si échec, on arrête.
+	// (ici le blinking est autorisé, on fait toute la trajectoire, il y en aura forcément en cas de reconnexion)
 
 	// Remplissage suivant le mode
 	switch (p.mode) {
 		case fit_mode::linear: {
-			s      = pFit[0] / SlopeRatio; // Pente
+			s          = pFit[0] / SlopeRatio; // Pente
 			res[3] = s < INSTANT_DIFFUSION_MIN ? INSTANT_DIFFUSION_MIN : s;
 			res[4] = pFit[1];
 			res[5] = err;
