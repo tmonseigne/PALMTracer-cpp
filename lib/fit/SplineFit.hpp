@@ -6,7 +6,7 @@
 /// \version 1.3.0.
 /// \date 04/06/2025.
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
-/// \remarks Ce code est basé sur celui de SMAP <a href="https://github.com/jries/SMAP">github.com/jries/SMAP</a>.
+/// <remarks>Ce code est inspiré de <c>SMAP</c> <a href="https://github.com/jries/SMAP">github.com/jries/SMAP</a> et adapté au cadre <see cref="palm_tracer"/>.</remarks>
 ///
 ///-------------------------------------------------------------------------------------------------
 
@@ -44,6 +44,8 @@ protected:
 	void parseParams() override;
 
 	/// <summary>Exécute un ajustement de modèle spline sur une région d'intérêt (ROI) centrée sur une position (x, y) dans l'image fournie.</summary>
+	/// <param name="infos">Informations issues de la segmentation (position initiale, intensité, etc.).</param>
+	/// <param name="point">Sortie : localisation ajustée (format <see cref="N_LOCALIZATIONS"/>).</param>
 	void fit(const SegmentationInfo& infos, std::array<double, N_LOCALIZATIONS>& point) const override;
 
 	/// <summary>Calcule les dérivées du modèle spline 3D en un point donné (x, y, z).

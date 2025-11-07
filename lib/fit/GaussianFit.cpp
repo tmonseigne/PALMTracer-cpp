@@ -43,7 +43,7 @@ void GaussianFit::fit(const SegmentationInfo& infos, std::array<double, N_LOCALI
 	preCompute(Ux, Uy, ws.grid, minI, maxI);
 	initP(ws.p, x, y, z, minI, maxI);
 
-		// Première itération de Levenberg-Marquardt et initialisaiton de l'erreur de référence
+	// Première itération de Levenberg-Marquardt et initialisation de l'erreur de référence
 	double err     = lm(ws);
 	double err_old = err;
 
@@ -101,7 +101,7 @@ void GaussianFit::fit(const SegmentationInfo& infos, std::array<double, N_LOCALI
 			lambda  = std::max(lambda / LAMBDA_DN, LAMBDA_MIN); // Diminution de λ.
 		}
 		else {                                                 // On refuse : on garde l'état courant
-				err = err_old;                                     // On reprend l'errur de reference
+			err = err_old;                                     // On reprend l'erreur de référence
 			if (lambda >= LAMBDA_MAX) { break; }               // On est déjà au max pour λ, on arrête
 			lambda = std::min(lambda * LAMBDA_UP, LAMBDA_MAX); // Augmentation de λ.
 		}
@@ -142,7 +142,7 @@ void GaussianFit::fit(const SegmentationInfo& infos, std::array<double, N_LOCALI
 				break;
 			}
 		}
-		rss = computeR2(ws); // Calcul du RSS sur XY
+		rss = computeR2(ws); // Calcul du R² sur XY
 	}
 
 	// Post-normalisation selon le mode.

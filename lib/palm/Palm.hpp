@@ -55,11 +55,11 @@ public:
 	///		- 4 : Gaussien 3D complet.</param>
 	/// <param name="fitParams"> paramètres de l'ajustement
 	/// En cas d'ajustement Gaussien :
-	///		- Taille du ROI (fenêtre carrée centrée) utilisé pour l'ajustement autour de chaque point détecté.
+	///		- Taille de la ROI (fenêtre carrée centrée) utilisé pour l'ajustement autour de chaque point détecté.
 	///		- Valeur initiale de sigma utilisé dans l'ajustement (sigmaX = sigma et sigmaY = 2* sigma).
 	///		- Valeur initiale de l'orientation theta pour l'ajustement.
 	///	En cas d'ajustement par Splines :
-	///		- Taille du ROI (fenêtre carrée centrée) utilisé pour l'ajustement autour de chaque point détecté.
+	///		- Taille de la ROI (fenêtre carrée centrée) utilisé pour l'ajustement autour de chaque point détecté.
 	///		- Pas sur Z en nanomètre.
 	///		- Position initiale du Z en nanomètre.
 	///		- Tableau de Coefficients d'une PSF optimale ? pour chaque Z ? (tableau 4D TODO Voir quelles dimensions est pour quoi)
