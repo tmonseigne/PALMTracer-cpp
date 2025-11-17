@@ -6,7 +6,7 @@
 
 #include "TracksFit.hpp"
 
-namespace palm_tracer {
+namespace palm_tracer::tracking {
 //==================== DLL Input/output ====================
 //-------------------------------------------------------------------------------------------------
 void Tracks::LoadTracking(const double* input, const size_t nRow, const double pixelSize)
@@ -56,7 +56,7 @@ size_t Tracks::FillOutput(double* output) const
 			output[idx++] = P.posPx_.x;                    // X
 			output[idx++] = P.posPx_.y;                    // Y
 			output[idx++] = P.posPx_.z;                    // Z
-			output[idx++] = P.intensity_;                  // Intensity
+			output[idx++] = P.intensity_;                  // Intensité
 			output[idx++] = P.surface_;                    // Surface
 		}
 	}
@@ -73,7 +73,7 @@ void Tracks::BlinkingReconnection(const size_t mode, const size_t maxDuration, c
 	std::vector<std::vector<size_t>> chains; // Liste des chaînes d'indices (ex: { [2,4,5], [3], [6,7], ... })
 	chains.reserve(N);                       // Taille maximale possible
 
-	// --- Construction des chaînes d’indices de connexion ---
+	// --- Construction des chaînes d'indices de connexion ---
 	for (size_t head = 0; head < N; ++head) {      // Trajectoire à tester
 		if (t_[head].empty()) { continue; }   // Au cas où, mais théoriquement impossible.
 		if (taken[head]) { continue; }             // Trajectoire déjà absorbée par une chaîne précédente
@@ -107,7 +107,7 @@ void Tracks::BlinkingReconnection(const size_t mode, const size_t maxDuration, c
 			}
 
 			if (bJ == std::numeric_limits<size_t>::max()) { break; } // Aucune trajectoire de trouvé, on sort du while
-			chain.push_back(bJ);                                     // Ajout de la trajectoire à la list
+			chain.push_back(bJ);                                     // Ajout de la trajectoire à la liste
 			taken[bJ] = true;                                        // Ajout d'un token "trajectoire prise"
 			current   = bJ;                                          // Mise à jour de la trajectoire courante (qui est la dernière de la liste)
 		}
@@ -115,7 +115,7 @@ void Tracks::BlinkingReconnection(const size_t mode, const size_t maxDuration, c
 	}
 
 	// --- Recomposition finale dans un nouveau conteneur, par move-concat ---
-	std::vector<track_t> new_tracks;   // Création d'une liste de trajectoire temporaire
+	std::vector<track_t> new_tracks;   // Création d'une liste de trajectoires temporaire
 	new_tracks.reserve(chains.size()); // On a notre nombre de trajectoires finales
 	for (const auto& Ch : chains) {
 		// Concatène tous les points des indices de la chaîne dans un seul track
@@ -142,7 +142,7 @@ std::vector<double> Tracks::ComputeMSD(const track_t& track, const size_t start,
 	if (end == 0 || end > track.size()) { end = track.size(); }   // Borne de End (pour le comportement par défaut)
 	if (end < 2 + start) { return std::vector<double>(); }        // Si l'on a moins de 2 éléments à analyser
 	const size_t L = track[end - 1].plane_ - track[start].plane_; // Lag maximum possible
-	// if (L <= 0) { return std::vector<double>(); } // Impossible les trajectoires n'ont pas de points sur le même plan et ils sont triés.
+	// if (L <= 0) { return std::vector<double>(); } // Impossible : les trajectoires n'ont pas de points sur le même plan et elles sont triées.
 
 	std::vector sum(L, 0.0), res(L, -1.0);
 	std::vector<size_t> cnt(L, 0);
@@ -191,7 +191,7 @@ std::vector<double> Tracks::ComputeInstantDiffusion(const track_t& track, const 
 	for (int i = 0; i < static_cast<int>(N); ++i) {
 		TracksFit fit(fitP);
 		auto msd = ComputeMSD(track, i, i + NPoint);               // Il faut prendre un point de plus pour avoir un vecteur de fitLength à la fin
-		if (msd.size() > p.fitLength) { msd.resize(p.fitLength); } // En cas de blinking, on supprime les lag plus long que fitLength
+		if (msd.size() > p.fitLength) { msd.resize(p.fitLength); } // En cas de blinking, on supprime les lags plus longs que fitLength
 		if (msd.size() < p.fitLength) { res[i] = -1; }             // En cas de fenêtre plus courte, mais impossible géré en amont
 		else {
 			const double Err = fit.Fit(msd);
@@ -225,7 +225,7 @@ std::vector<double> Tracks::ComputeFitMetrics(const track_t& track, const Comput
 	const double L = static_cast<double>(track.back().plane_ - track.front().plane_);
 	res[0]         = L + 1; // Delta de longueur de la track (en nombre de plans)
 	res[1]         = 0.0;
-	for (const auto& P : track) { res[1] += P.intensity_; } // Calcul de l'intensitée totale
+	for (const auto& P : track) { res[1] += P.intensity_; } // Calcul de l'intensité totale
 
 	const auto MSD          = ComputeMSD(track);                     // Calcul du MSD
 	const double SlopeRatio = (p.is3D ? 6.0 : 4.0) * p.exposureTime; // 2*d*Δt
@@ -313,8 +313,8 @@ size_t Tracks::getFitResSize(const fit_mode mode)
 {
 	switch (mode) {
 		case fit_mode::linear: return 8;       // [L, I, Da, Db, Derr, a, b, err]
-		case fit_mode::power: return 9;        // [L, I, Da, Db, Derr, α, a, err, \mu(\text{dist})]
-		case fit_mode::exponential: return 10; // [L, I, Da, Db, Derr, a, \tau, b, err, \sqrt{\frac{3}{4}\times(b+a)}]
+		case fit_mode::power: return 9;        // [L, I, Da, Db, Derr, α, a, err, μ(dist)]
+		case fit_mode::exponential: return 10; // [L, I, Da, Db, Derr, a, τ, b, err, sqrt(3/4*(b+a))]
 	}
 	return 0;
 }
@@ -331,4 +331,4 @@ std::ostream& operator<<(std::ostream& os, const Tracks& tracks)
 	os << "]";
 	return os;
 }
-} // namespace palm_tracer
+} // namespace palm_tracer::tracking

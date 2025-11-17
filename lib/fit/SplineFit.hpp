@@ -3,10 +3,10 @@
 /// \file SplineFit.hpp
 /// <summary>Classe d'ajustement par spline.</summary>
 /// \author Thibaut Monseigne (CNRS).
-/// \version 1.0.
-/// \date 16/05/2025.
+/// \version 1.3.0.
+/// \date 04/06/2025.
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
-/// \remarks Ce code est basé sur celui de SMAP <a href="https://github.com/jries/SMAP">github.com/jries/SMAP</a>.
+/// <remarks>Ce code est inspiré de <c>SMAP</c> <a href="https://github.com/jries/SMAP">github.com/jries/SMAP</a> et adapté au cadre <see cref="palm_tracer"/>.</remarks>
 ///
 ///-------------------------------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@
 
 #include "Fitting.hpp"
 
-namespace palm_tracer {
+namespace palm_tracer::fit {
 /// <summary>Classe d'ajustement par spline.</summary>
 class SplineFit final : public Fitting {
 public:
@@ -44,7 +44,9 @@ protected:
 	void parseParams() override;
 
 	/// <summary>Exécute un ajustement de modèle spline sur une région d'intérêt (ROI) centrée sur une position (x, y) dans l'image fournie.</summary>
-	void fit(const SegmentationInfo& infos, std::array<double, N_LOCALIZATIONS>& point) const override;
+	/// <param name="infos">Informations issues de la segmentation (position initiale, intensité, etc.).</param>
+	/// <param name="point">Sortie : localisation ajustée (format <see cref="N_LOCALIZATIONS"/>).</param>
+	void fit(const localization::SegmentationInfo& infos, std::array<double, N_LOCALIZATIONS>& point) const override;
 
 	/// <summary>Calcule les dérivées du modèle spline 3D en un point donné (x, y, z).
 	/// Remplit le vecteur des dérivées partielles (dudt) et évalue la valeur du modèle.</summary>
@@ -94,4 +96,4 @@ protected:
 	/// <param name="df">Référence vers les vecteurs contenant les dérivées de f par rapport à x (∂f/∂x), y (∂f/∂y) et z (∂f/∂z).</param>
 	static void delta3D(double x, double y, double z, std::vector<double>& f, std::array<std::vector<double>, 3>& df);
 };
-} // namespace palm_tracer
+} // namespace palm_tracer::fit

@@ -9,7 +9,7 @@
 #include <vector>
 
 
-namespace palm_tracer {
+namespace palm_tracer::tracking {
 //-------------------------------------------------------------------------------------------------
 TracksFit::TracksFit(const ComputesParams& p) { SetMode(p); }
 
@@ -360,4 +360,4 @@ double TracksFit::computeR2(const std::vector<double>& p)
 	if (s2 == 0.0) { return 0.0; } // Variance nulle : éviter /0 ; comportement choisi : R² = 0.0 (documenté ci-dessus).
 	return 1 - (s1 / s2);
 }
-} // namespace palm_tracer
+} // namespace palm_tracer::tracking

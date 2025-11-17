@@ -3,8 +3,8 @@
 /// \file Matrix.hpp
 /// <summary>Fonctions utiles pour la manipulation des matrices et volumes 3D.</summary>
 /// \author Thibaut Monseigne (CNRS).
-/// \version 1.0.
-/// \date 16/05/2025.
+/// \version 1.3.0.
+/// \date 01/07/2025.
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
 ///
 ///-------------------------------------------------------------------------------------------------
@@ -193,12 +193,10 @@ std::vector<double> ExtractSubVolume(const std::vector<double>& data, const Vec3
 /// <param name="y">Coordonnées y du centre de masse.</param>
 void CenterOfMass(const std::vector<Pixel>& data, size_t n, double& x, double& y);
 
-/// <summary>Réalise une décomposition de Cholesky d'une matrice symétrique définie positive.
-///
+/// <summary>Réalise une décomposition de Cholesky d'une matrice symétrique définie positive.\n
 /// Cette fonction effectue la décomposition d'une matrice réelle symétrique définie positive `A` de taille nxn selon la formule :
-/// A = L * Lᵀ = Uᵀ * U.
-///
-/// Ici, L est triangulaire inférieure, U est triangulaire supérieure, et L = Uᵀ.
+/// \f$A = L * L^\top = U^\top * U\f$\n
+/// Ici, L est triangulaire inférieure, U est triangulaire supérieure, et \f$L = U^\top\f$.
 /// </summary>
 /// <param name="a">Vecteur représentant la matrice A à décomposer (stockée en ligne principale).</param>
 /// <param name="n">Dimension de la matrice A (A est de taille n x n).</param>
@@ -221,14 +219,9 @@ void InverseGaussJordan(std::vector<double>& in, std::vector<double>& out, size_
 /// <param name="n"> Taille de la matrice (nxn).</param>
 void InverseLU(std::vector<double>& in, std::vector<double>& out, size_t n);
 
-/// <summary>
-/// Génère un vecteur d’indices réfléchis de longueur <c>k0</c>, utilisé pour initialiser les filtres exponentiels symétriques.
-///
-/// Le motif généré est basé sur la réflexion de la séquence [0, 1, ..., n-1] : [0, 1, ..., n-1, n-2, ..., 1], répété autant de fois que nécessaire.
-///
-/// <para>Exemple : ReflectionIndices(5, 10) ⇒ [0,1,2,3,4,3,2,1,0,1]</para>
-///
-/// </summary>
+/// <summary>Génère un vecteur d'indices réfléchis de longueur <c>k0</c>, utilisé pour initialiser les filtres exponentiels symétriques.\n
+/// Le motif généré est basé sur la réflexion de la séquence [0, 1, ..., n-1] : [0, 1, ..., n-1, n-2, ..., 1], répété autant de fois que nécessaire.\n
+/// Exemple : ReflectionIndices(5, 10) ⇒ [0,1,2,3,4,3,2,1,0,1]</summary>
 /// <param name="n">Taille de la dimension originale à réfléchir.</param>
 /// <param name="k0">Longueur finale désirée du vecteur réfléchi.</param>
 /// <returns>Vecteur d'indices réfléchis de taille <c>k0</c>.</returns>
