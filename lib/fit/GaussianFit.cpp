@@ -26,14 +26,19 @@ void GaussianFit::parseParams()
 //-------------------------------------------------------------------------------------------------
 void GaussianFit::fit(const localization::SegmentationInfo& infos, std::array<double, N_LOCALIZATIONS>& point) const
 {
-	// Valeurs par défaut
-	double offset = 0, intensity    = 0, rss         = -1,
-	       x      = infos.x_, y     = infos.y_, z    = infos.z_,
-	       sigmaX = sigmaX_, sigmaY = sigmaY_, theta = theta_;
-
 	// Vérification si la zone d'intérêt est entièrement dans l'image (évite les bords)
-	const auto Ux = static_cast<size_t>(x), Uy = static_cast<size_t>(y);
-	if (roiHalf_ <= Ux && Ux < dim_.x - roiHalf_ && roiHalf_ <= Uy && Uy < dim_.y - roiHalf_) {
+	const auto Ux = static_cast<size_t>(infos.x_), Uy = static_cast<size_t>(infos.y_);
+	// On est sur les bords, on ne fait pas de fitting, on remplit avec des valeurs par défaut (offset, intensity, sigmaX/Y, theta = -1)
+	if (roiHalf_ > Ux || Ux >= dim_.x - roiHalf_ || roiHalf_ > Uy || Uy >= dim_.y - roiHalf_) {
+		fill(infos, point, infos.x_, infos.y_, infos.z_);
+		return;
+	}
+
+	// Valeurs par défaut
+	const double Z = infos.z_;
+	double x       = infos.x_, y     = infos.y_,
+	       sigmaX  = sigmaX_, sigmaY = sigmaY_, theta = theta_;
+
 	// Création des variables
 	double lambda = LAMBDA_0, minI = 0, maxI = 0;
 	LM_Workspace ws;
@@ -41,7 +46,7 @@ void GaussianFit::fit(const localization::SegmentationInfo& infos, std::array<do
 
 	// Initialisation des données (Récupération des min/max, de la ROI et initialisation des paramètres du modèle et de ses bornes)
 	preCompute(Ux, Uy, ws.grid, minI, maxI);
-	initP(ws.p, x, y, z, minI, maxI);
+	initP(ws.p, x, y, Z, minI, maxI);
 
 	// Première itération de Levenberg-Marquardt et initialisation de l'erreur de référence
 	double err     = lm(ws);
@@ -110,39 +115,45 @@ void GaussianFit::fit(const localization::SegmentationInfo& infos, std::array<do
 		m = 0.0;
 		for (size_t i = 0; i < nParams_; ++i) { m = std::max(m, std::abs(ws.deltaP[i]) / std::max(std::abs(ws.p[1][i]), 1e-12)); }
 		if (iteration >= 2) {                                         // Si on est déjà à 2 itérations
-				if (m < EPSILON_2) { break; }                             // Si le pas est trop faible
-				if (err / static_cast<double>(n_) < EPSILON_3) { break; } // Si l'erreur est trop faible
-				if (std::ranges::max(std::views::transform(ws.beta, [](const double b) { return std::abs(b); })) < EPSILON_1) { break; }
-			}
+			if (m < EPSILON_2) { break; }                             // Si le pas est trop faible
+			if (err / static_cast<double>(n_) < EPSILON_3) { break; } // Si l'erreur est trop faible
+			if (std::ranges::max(std::views::transform(ws.beta, [](const double b) { return std::abs(b); })) < EPSILON_1) { break; }
 		}
+	}
 
 	// Mise à jour des différents éléments
-		offset    = ws.p[1][0];
-		intensity = ws.p[1][1];
-		x         = ws.p[1][2];
-		y         = ws.p[1][3];
-		switch (mode_) {
-			case fit_mode::none:
-			case fit_mode::spline_3d_emccd:
-			case fit_mode::spline_3d_scmos:
-			case fit_mode::gaussian_2d_fixed: break;
-			case fit_mode::gaussian_2d_sigma: {
-				sigmaX = ws.p[1][4];
-				break;
-			}
-			case fit_mode::gaussian_3d_fixed: {
-				sigmaX = ws.p[1][4] / std::numbers::sqrt2_v<double>;
-				sigmaY = ws.p[1][5] / std::numbers::sqrt2_v<double>;
-				break;
-			}
-			case fit_mode::gaussian_3d_theta: {
-				sigmaX = ws.p[1][4] / std::numbers::sqrt2_v<double>;
-				sigmaY = ws.p[1][5] / std::numbers::sqrt2_v<double>;
-				theta  = ws.p[1][6];
-				break;
-			}
+	const double Offset = ws.p[1][0], Intensity = ws.p[1][1];
+	x                   = ws.p[1][2];
+	y                   = ws.p[1][3];
+
+
+	const double RSS = computeR2(ws); // Calcul du R² sur XY
+	if (RSS < EPSILON) {
+		// Une corrélation au carré trop faible invalide le fit ; les paramètres de sortie gardent les valeurs d'échec.
+		fill(infos, point, x, y, infos.z_);
+		return;
+	}
+
+	switch (mode_) {
+		case fit_mode::none:
+		case fit_mode::spline_3d_emccd:
+		case fit_mode::spline_3d_scmos:
+		case fit_mode::gaussian_2d_fixed: break;
+		case fit_mode::gaussian_2d_sigma: {
+			sigmaX = ws.p[1][4];
+			break;
 		}
-		rss = computeR2(ws); // Calcul du R² sur XY
+		case fit_mode::gaussian_3d_fixed: {
+			sigmaX = ws.p[1][4] / std::numbers::sqrt2_v<double>;
+			sigmaY = ws.p[1][5] / std::numbers::sqrt2_v<double>;
+			break;
+		}
+		case fit_mode::gaussian_3d_theta: {
+			sigmaX = ws.p[1][4] / std::numbers::sqrt2_v<double>;
+			sigmaY = ws.p[1][5] / std::numbers::sqrt2_v<double>;
+			theta  = ws.p[1][6];
+			break;
+		}
 	}
 
 	// Post-normalisation selon le mode.
@@ -159,7 +170,7 @@ void GaussianFit::fit(const localization::SegmentationInfo& infos, std::array<do
 		case fit_mode::spline_3d_emccd:
 		case fit_mode::spline_3d_scmos: break;
 	}
-	fill(infos, point, offset, intensity, x, y, z, sigmaX, sigmaY, theta, rss);
+	fill(infos, point, x, y, Z, Offset, Intensity, sigmaX, sigmaY, theta, RSS);
 }
 
 //==================== Levenberg-Marquardt ====================
