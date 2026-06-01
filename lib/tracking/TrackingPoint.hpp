@@ -43,4 +43,10 @@ struct Candidate {
 	size_t to        = INVALID_INDEX; ///< Indice du point cible.
 	double distance2 = 0.0;           ///< Distance XY au carré, en pixels carrés.
 };
+
+/// <summary>Trajectoire identifiée regroupant les localisations dans l'ordre temporel.</summary>
+struct Track {
+	size_t id = 0;             ///< Identifiant de trajectoire.
+	std::vector<Point> points; ///< Liste des points de la trajectoire.
+};
 } // namespace palm_tracer::tracking
