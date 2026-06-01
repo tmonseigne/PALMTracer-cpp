@@ -402,7 +402,7 @@ double AstigFit::findAstigmaticCenter(const astig_model& model, const std::vecto
 
 	constexpr size_t N_SAMPLES = 2048, N_BISECT = 64;
 
-	auto Delta = [this, &model](const double zz) -> double { return getSigma(model[0], zz) - getSigma(model[1], zz); };
+	const auto Delta = [this, &model](const double zz) -> double { return getSigma(model[0], zz) - getSigma(model[1], zz); };
 
 	double prevZ = ZMin, prevD            = Delta(prevZ),
 	       bestD = std::abs(prevD), bestZ = prevZ;
