@@ -36,7 +36,7 @@ public:
 	/// <param name="mode">Mode de fitting gaussien/spline.</param>
 	/// <param name="image">Image 2D d'entrée (hauteur × largeur), valeurs entières non-signées 16 bits.</param>
 	/// <param name="dim">Dimensions de l'image (X, Y).</param>
-	/// <param name="maxPoints">Nombre maximum de points par plan (prévention d'un débordement dans la sortie <c>points</c> de <see cref="Fit"/>).</param>
+	/// <param name="maxPoints">Nombre maximum de points par plan (prévention d'un débordement dans la sortie <c>points</c> de <see cref="FitAll"/>).</param>
 	/// <param name="fitParams">Paramètres pour l'ajustement (dépendent du <paramref name="mode"/> ; voir <see cref="parseParams"/>).</param>
 	explicit Fitting(const fit_mode mode, const uint16_t* image, const Vec2I& dim, const size_t maxPoints, const double* fitParams)
 		: mode_(mode), image_(image), dim_(dim), maxPoints_(maxPoints), fitParams_(fitParams) { initialize(); }
@@ -52,7 +52,17 @@ public:
 	/// Bouclage parallèle (<c>OpenMP</c>) jusqu'à <see cref="maxPoints_"/>.
 	/// Émet un avertissement sur la sortie d'erreur une seule fois par appel si des points dépassent la capacité.
 	/// </remarks>
-	void Fit(const localization::Segmentation2D& segmentation, std::vector<std::array<double, N_LOCALIZATIONS>>& points) const;
+	void FitAll(const localization::Segmentation2D& segmentation, std::vector<std::array<double, N_LOCALIZATIONS>>& points) const;
+
+	/// <summary>Exécute l'ajustement sur une seule région, sans créer d'équipe OpenMP.</summary>
+	/// <param name="infos">Informations issues de la segmentation (position initiale, intensité, etc.).</param>
+	/// <param name="point">Sortie : localisation ajustée (format <see cref="N_LOCALIZATIONS"/>).</param>
+	/// <remarks>Implémentation par défaut : recopie les valeurs brutes via <see cref="fill"/>.
+	/// L'appelant peut répartir les régions d'un lot entre ses propres threads.</remarks>
+	virtual void Fit(const localization::SegmentationInfo& infos, std::array<double, N_LOCALIZATIONS>& point) const
+	{
+		fill(infos, point, infos.x_, infos.y_, infos.z_, 0, 0);
+	}
 
 protected:
 	fit_mode mode_;           ///< Mode de fitting utilisé.
@@ -75,15 +85,6 @@ protected:
 	/// <summary>Analyse les paramètres utilisateur (<see cref="fitParams_"/>) et configure l'objet (<see cref="roi_"/>, etc.).</summary>
 	/// <remarks>Implémentation par défaut : <c>roi_ = static_cast&lt;size_t&gt;(fitParams_[0])</c>. Les classes dérivées peuvent étendre cette logique.</remarks>
 	virtual void parseParams() { roi_ = static_cast<size_t>(fitParams_[0]); }
-
-	/// <summary>Exécute l'ajustement selon le mode sélectionné sur une ROI centrée sur (x, y) et produit la localisation estimée.</summary>
-	/// <param name="infos">Informations issues de la segmentation (position initiale, intensité, etc.).</param>
-	/// <param name="point">Sortie : localisation ajustée (format <see cref="N_LOCALIZATIONS"/>).</param>
-	/// <remarks>Implémentation par défaut : recopie les valeurs brutes <see cref="SegmentationInfo"/> via <see cref="fill"/>.</remarks>
-	virtual void fit(const localization::SegmentationInfo& infos, std::array<double, N_LOCALIZATIONS>& point) const
-	{
-		fill(infos, point, infos.x_, infos.y_, infos.z_, 0, 0);
-	}
 
 	/// <summary>Remplit le vecteur de sortie <paramref name="point"/> après un ajustement.</summary>
 	/// <param name="infos">Informations initiales sur le point localisé.</param>

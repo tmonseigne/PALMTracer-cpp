@@ -9,6 +9,7 @@
 ///
 ///-------------------------------------------------------------------------------------------------
 #pragma once
+#include <limits>
 #include "Point.hpp"
 
 namespace palm_tracer::tracking {

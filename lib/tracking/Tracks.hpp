@@ -13,6 +13,7 @@
 ///-------------------------------------------------------------------------------------------------
 #pragma once
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "ComputesParams.hpp"
@@ -137,6 +138,13 @@ public:
 protected:
 	std::vector<Track> t_;                                ///< Ensemble des trajectoires manipulées.
 	static constexpr double INSTANT_DIFFUSION_MIN = 1e-6; ///< Diffusion instantanée minimale.
+
+	/// <summary>Coût lexicographique d'une reconnexion admissible : frames minimales, puis distance minimale.</summary>
+	/// <param name="frameGap">Différence de numéro de frame entre les deux extrémités, strictement positive.</param>
+	/// <param name="distance">Distance spatiale entre les deux extrémités, dans l'unité de <c>Point::pos_</c>.</param>
+	/// <returns>Paire \f$(\Delta f,d)\f$ a minimiser lexicographiquement ; ce n'est pas une somme pondérée.</returns>
+	/// <remarks>Les limites de durée et de distance restent des contraintes d'admissibilité séparées du coût.</remarks>
+	[[nodiscard]] static std::pair<size_t, double> getReconnectionCost(size_t frameGap, double distance);
 
 	/// <summary>Convertit un tableau brut <c>(Id, Plane, X, Y)</c> en liste de points de tracking triée par plan puis par identifiant.</summary>
 	/// <param name="points">Tableau d'entrée contigu de doubles contenant 4 valeurs par point : <c>Id</c>, <c>Plane</c>, <c>X</c>, <c>Y</c>.</param>

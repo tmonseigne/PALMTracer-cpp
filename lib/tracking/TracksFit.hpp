@@ -62,7 +62,12 @@ public:
 
 	/// <summary>Exécute l'ajustement non linéaire (Levenberg–Marquardt) pour le mode courant sur le vecteur en entrée.</summary>
 	/// <param name="input">Série d'entrées (ex. MSD), de longueur supérieure ou égale à <see cref="fitLength_"/>.</param>
-	/// <returns>R² au point final <see cref="p_"/> (via <c><see cref="computeR2"/>(p_)</c>). Renvoie <c>-1</c> si l'entrée est invalide.</returns>
+	/// <returns>Corrélation de Pearson au carré entre observations et modèle final, entre 0 et 1 comme pour le fit gaussien.
+	/// Renvoie <c>-1</c> si l'entrée est invalide ou si le coût initial n'est pas fini.</returns>
+	/// <remarks>La SSE pilote l'acceptation des pas et la convergence ; le score n'est calculé qu'a la fin.
+	/// La corrélation au carré ne pénalise pas un décalage ou un changement d'échelle du modèle et ne mesure pas une incertitude physique.
+	/// Après retrait des lags manquants, restaure la longueur configurée et les buffers pour l'appel suivant,
+	/// y compris si moins de deux lags restent valides. Les paramètres ajustes et <see cref="HasBlink"/> sont conservés.</remarks>
 	double Fit(const std::vector<double>& input);
 
 protected:
@@ -82,13 +87,11 @@ protected:
 
 	static constexpr double LAMBDA_FACTOR_LOW  = 2,          ///< factor multiplicatif de lambda minimal.
 	                        LAMBDA_FACTOR_HIGH = 10,         ///< factor multiplicatif de lambda maximal.
-	                        EPSILON_ERR        = 2 * 1e-6,   ///< Seuil de convergence.
-	                        EPSILON_MU         = 10,         ///< Seuil pour \f$\mu\f$.
-	                        EPSILON_RHO        = 0.001,      ///< Seuil pour \f$\rho\f$.
+	                        EPSILON_RHO        = 0.001,      ///< Seuil de diminution relative de la SSE.
 	                        EPSILON_STEP       = 1e-6,       ///< Seuil pour un pas trop faible.
 	                        EPSILON_ERR_STOP   = 1e-6;       ///< Seuil sur la moyenne des carrés des résidus acceptés.
 	static constexpr size_t N_ITER             = 500;        ///< Nombre maximal d'itérations autorisées dans l'algorithme d'optimisation.
-	static constexpr size_t N_K                = N_ITER / 4; ///< Nombre maximal d'itérations ayant entrainé une mise à jour du modèle.
+	static constexpr size_t N_K                = N_ITER / 4; ///< Nombre maximal de petites améliorations successives du coût.
 
 	/// <summary>Retourne le nombre de paramètres <see cref="pSize_"/> attendu pour le <see cref="fit_mode"/> courant.</summary>
 	/// <returns>
@@ -205,13 +208,19 @@ protected:
 	///    en échangeant toutes les colonnes \f$j \in [\text{index}, p_{Size}]\f$ (incluant le membre de droite).</remarks>
 	void pivot(size_t index);
 
-	/// <summary>Calcule le coefficient de détermination R² entre les observations <see cref="y_"/> et la prédiction <c>f_(p)</c> calculée via <c><see cref="base"/>(<paramref name="p"/>)</c>.\n
-	/// R² est défini par : \f[R^2 = 1 - \frac{\sum_i (y_i - f_i)^2}{\sum_i (y_i - \bar{y})^2}\f]  avec \f$\bar{y}\f$ la moyenne des \f$y_i\f$.</summary>
+	/// <summary>Calcule le coût quadratique utilisé par l'optimiseur, sans normalisation par la variance.</summary>
+	/// <param name="p">Paramètres du modèle à évaluer.</param>
+	/// <returns>Somme des carrés des résidus : \f$\sum_i (y_i-f(x_i,p))^2\f$.</returns>
+	[[nodiscard]] double computeError(const std::vector<double>& p);
+
+	/// <summary>Calcule la corrélation de Pearson au carré, comme le fit gaussien.
+	/// \f[R^2 = \frac{\left(\sum_i (y_i-\bar y)(f_i-\bar f)\right)^2}
+	/// {\sum_i (y_i-\bar y)^2\sum_i (f_i-\bar f)^2}\f]</summary>
 	/// <param name="p">Paramètres du modèle utilisés par <c><see cref="base"/>(...)</c> pour produire la prédiction <see cref="f_"/>. </param>
-	/// <returns>La valeur de R².</returns>
+	/// <returns>Score entre 0 et 1 ; 0 si l'une des séries est constante ou la corrélation non finie.</returns>
 	/// <remarks>
-	/// - <b>Interprétation</b> : \f$1.0\f$ = ajustement parfait, peut être <b>négatif</b> si le modèle est moins bon que la moyenne.\n
-	/// - Ce n'est pas un « chi-deux réduit ». Pour un \f$\chi^2\f$ ou une log-vraisemblance (p.ex. fit gaussien), utiliser une autre métrique.
+	/// - Un score de 1 indique une relation affine parfaite, y compris de pente négative ; ce n'est pas une SSE normalisée.
+	/// - Le score ne dépend que des lags valides de la trajectoire courante, jamais des autres trajectoires.
 	/// - Si <see cref="y_"/> est vide, la fonction renvoie <c>NaN</c>.
 	/// - <see cref="y_"/> et <see cref="f_"/> doivent avoir la même taille après l'appel à <c><see cref="base"/>(p)</c>.
 	/// </remarks>
