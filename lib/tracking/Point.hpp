@@ -24,6 +24,13 @@ public:
 	       surface_   = 0;                        ///< Surface de la région associée au point (aire en pixels²).
 
 	Point() = default; ///< Constructeur par défaut de la classe <see cref="Point"/>. Initialise tous les attributs à zéro.
+
+	/// <summary>Copie les coordonnées et les caractéristiques du point.</summary>
+	Point(const Point&) = default;
+
+	/// <summary>Remplace les coordonnées et les caractéristiques par celles du point source.</summary>
+	Point& operator=(const Point&) = default;
+
 	~Point() = default; ///< Destructeur par défaut de la classe <see cref="Point"/>.
 
 	/// <summary>Constructeur paramétré de la classe <see cref="Point"/>.</summary>

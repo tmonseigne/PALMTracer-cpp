@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <execution>
+#include <limits>
 #include <numbers>
 #include <numeric>
 #include <ranges>
@@ -23,8 +24,11 @@ GaussianModel PrepareModel(const fit_mode mode, const std::vector<double>& p, co
 		case fit_mode::gaussian_2d_sigma: return {p[0], p[1], p[4], true};
 		case fit_mode::gaussian_3d_fixed: return {p[0], p[1], p[4], p[5], theta, false};
 		case fit_mode::gaussian_3d_theta: return {p[0], p[1], p[4], p[5], p[6], true};
-		default: throw std::invalid_argument("GaussianFit : mode non gaussien.");
+		case fit_mode::none:
+		case fit_mode::spline_3d_emccd:
+		case fit_mode::spline_3d_scmos: throw std::invalid_argument("GaussianFit : mode non gaussien.");
 	}
+	return {0, 0, 1, false}; // Pour éviter un warning de compilation, jamais atteint.
 }
 } // namespace
 
@@ -216,7 +220,7 @@ double GaussianFit::lm(LM_Workspace& ws) const
 	std::ranges::fill(ws.beta, 0.0);
 	double err          = 0.0;
 	const auto Model    = PrepareModel(mode_, ws.p[1], sigmaX_, theta_);
-	const bool Circular = mode_ == fit_mode::gaussian_3d_theta && ws.p[1][4] == ws.p[1][5];
+	const bool Circular = mode_ == fit_mode::gaussian_3d_theta && std::abs(ws.p[1][4] - ws.p[1][5]) <= std::numeric_limits<double>::epsilon();
 
 	for (size_t i = 0; i < n_; ++i) {
 		const auto X = static_cast<double>(ws.grid[i].x), Y = static_cast<double>(ws.grid[i].y);

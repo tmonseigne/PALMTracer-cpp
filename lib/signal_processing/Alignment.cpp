@@ -118,7 +118,7 @@ void Alignment::precomputeTransformMap()
 				const auto A       = P[(corner + 1) % 4] - P[corner];
 				const auto B       = P[(corner + 2) % 4] - P[(corner + 1) % 4];
 				const double Cross = (A.x * B.y) - (A.y * B.x);
-				if (!std::isfinite(Cross) || Cross == 0
+				if (!std::isfinite(Cross) || std::abs(Cross) <= std::numeric_limits<double>::epsilon()
 				    || (corner > 0 && std::signbit(Cross) != std::signbit(orientation))) {
 					valid = false;
 					break;
