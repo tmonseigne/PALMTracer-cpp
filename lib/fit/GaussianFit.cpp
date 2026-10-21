@@ -15,6 +15,8 @@
 #include "signal_processing/Matrix.hpp"
 
 namespace palm_tracer::fit {
+namespace col = localization_columns;
+
 namespace {
 /// <summary>Prépare une fois les constantes du modèle courant ou candidat pour tous les pixels de la ROI.</summary>
 GaussianModel PrepareModel(const fit_mode mode, const std::vector<double>& p, const double sigma, const double theta)
@@ -43,7 +45,7 @@ void GaussianFit::parseParams()
 }
 
 //-------------------------------------------------------------------------------------------------
-void GaussianFit::Fit(const localization::SegmentationInfo& infos, std::array<double, N_LOCALIZATIONS>& point) const
+void GaussianFit::Fit(const localization::SegmentationInfo& infos, std::array<double, col::Count>& point) const
 {
 	// Vérification si la zone d'intérêt est entièrement dans l'image (évite les bords)
 	const auto Ux = static_cast<size_t>(infos.x_), Uy = static_cast<size_t>(infos.y_);
