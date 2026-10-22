@@ -4,6 +4,7 @@
 
 #include <gtest/internal/gtest-port.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -82,8 +83,8 @@ class FittingCapacityTests : public testing::TestWithParam<size_t> { };
 } // namespace
 
 #pragma region Fit
-/// <summary>Une troncature produit un seul avertissement ; une sortie suffisante reste silencieuse.</summary>
-TEST_P(FittingCapacityTests, WarnsOnlyWhenTruncated)
+/// <summary>La capacité limite les résultats, remplace les lignes antérieures et avertit uniquement en cas de troncature.</summary>
+TEST_P(FittingCapacityTests, RespectsOutputCapacity)
 {
 	constexpr Vec2I Dim{.x = 15, .y = 15};
 	const std::vector<uint16_t> Image(Dim.GetSize(), 0);
@@ -91,12 +92,25 @@ TEST_P(FittingCapacityTests, WarnsOnlyWhenTruncated)
 	const auto Segmentation = Candidate(Dim);
 	ASSERT_EQ(Segmentation.Infos().size(), 1);
 	const Fitting Fit(fit_mode::none, Image.data(), Dim, GetParam(), Params.data());
-	std::vector<std::array<double, localization_columns::Count>> points;
+	std::vector<std::array<double, localization_columns::Count>> points(3);
 	testing::internal::CaptureStderr();
 	Fit.FitAll(Segmentation, points);
 	const auto Warning = testing::internal::GetCapturedStderr();
 	if (GetParam() == 0) { EXPECT_EQ(Warning, "[WARNING] Density is too high; some points are missed (output capacity exceeded).\n"); }
 	else { EXPECT_TRUE(Warning.empty()); }
+	ASSERT_EQ(points.size(), std::min(GetParam(), size_t{1}));
+	if (!points.empty()) {
+		EXPECT_DOUBLE_EQ(points[0][4], 7);
+		EXPECT_DOUBLE_EQ(points[0][5], 7);
+	}
+	// Réutiliser le même résultat après un appel qui a effectivement rempli une localisation.
+	if (GetParam() == 1) {
+		const Fitting Empty(fit_mode::none, Image.data(), Dim, 0, Params.data());
+		testing::internal::CaptureStderr();
+		Empty.FitAll(Segmentation, points);
+		EXPECT_EQ(testing::internal::GetCapturedStderr(), "[WARNING] Density is too high; some points are missed (output capacity exceeded).\n");
+		EXPECT_TRUE(points.empty());
+	}
 }
 
 INSTANTIATE_TEST_SUITE_P(Capacities, FittingCapacityTests, testing::Values(size_t{0}, size_t{1}, size_t{2}),
@@ -105,24 +119,6 @@ INSTANTIATE_TEST_SUITE_P(Capacities, FittingCapacityTests, testing::Values(size_
 	                         return Names[info.param];
 	                         }));
 
-/// <summary>La capacité limite les lignes effectivement calculées, y compris lors d'une réutilisation.</summary>
-TEST(FittingTests, RespectsOutputCapacity)
-{
-	constexpr Vec2I Dim{.x = 15, .y = 15};
-	const std::vector<uint16_t> Image(Dim.GetSize(), 0);
-	constexpr std::array Params{7.0};
-	const auto Segmentation = Candidate(Dim);
-	ASSERT_EQ(Segmentation.Infos().size(), 1);
-	std::vector<std::array<double, localization_columns::Count>> points(3);
-	const Fitting Full(fit_mode::none, Image.data(), Dim, 1, Params.data());
-	Full.FitAll(Segmentation, points);
-	ASSERT_EQ(points.size(), 1);
-	EXPECT_DOUBLE_EQ(points[0][4], 7);
-	EXPECT_DOUBLE_EQ(points[0][5], 7);
-	const Fitting Empty(fit_mode::none, Image.data(), Dim, 0, Params.data());
-	Empty.FitAll(Segmentation, points);
-	EXPECT_TRUE(points.empty());
-}
 #pragma endregion Fit
 
 #pragma region preCompute

@@ -84,7 +84,7 @@ std::vector<bool> GetValidIndex(const std::vector<double>& data)
 	std::vector<bool> mask;
 	mask.reserve(data.size());
 
-	std::ranges::transform(data, std::back_inserter(mask), [](const double v) { return std::isfinite(v) && !std::isnan(v); });
+	std::ranges::transform(data, std::back_inserter(mask), [](const double v) { return std::isfinite(v); });
 
 	return mask;
 }
@@ -92,7 +92,7 @@ std::vector<bool> GetValidIndex(const std::vector<double>& data)
 //-------------------------------------------------------------------------------------------------
 size_t CountValid(const std::vector<double>& data)
 {
-	auto valid_view = data | std::views::filter([](const double v) { return std::isfinite(v) && !std::isnan(v); });
+	auto valid_view = data | std::views::filter([](const double v) { return std::isfinite(v); });
 	return std::ranges::distance(valid_view);
 }
 
@@ -100,21 +100,21 @@ size_t CountValid(const std::vector<double>& data)
 double Max(const std::vector<double>& data)
 {
 	return *std::ranges::max_element(data, {}, [](const double x) {
-		return !std::isfinite(x) || std::isnan(x) ? -std::numeric_limits<double>::infinity() : x;
+		return !std::isfinite(x) ? -std::numeric_limits<double>::infinity() : x;
 	});
 }
 
 //-------------------------------------------------------------------------------------------------
 double SumValid(const std::vector<double>& data)
 {
-	auto valid_view = data | std::ranges::views::filter([](const double v) { return std::isfinite(v) && !std::isnan(v); });
+	auto valid_view = data | std::ranges::views::filter([](const double v) { return std::isfinite(v); });
 	return std::accumulate(valid_view.begin(), valid_view.end(), 0.0);
 }
 
 //-------------------------------------------------------------------------------------------------
 double MeanValid(const std::vector<double>& data)
 {
-	auto valid         = data | std::views::filter([](const double v) { return std::isfinite(v) && !std::isnan(v); });
+	auto valid         = data | std::views::filter([](const double v) { return std::isfinite(v); });
 	const double Total = std::accumulate(valid.begin(), valid.end(), 0.0);
 	const auto Count   = std::ranges::distance(valid);
 	return Count > 0 ? Total / static_cast<double>(Count) : std::numeric_limits<double>::quiet_NaN();
@@ -129,7 +129,7 @@ double MeanWithMask(const std::vector<double>& data, const std::vector<bool>& ma
 	std::vector<double> valid;
 	valid.reserve(N); // Optimisation mémoire
 
-	for (size_t i = 0; i < N; ++i) { if (mask[i] && std::isfinite(data[i]) && !std::isnan(data[i])) { valid.push_back(data[i]); } }
+	for (size_t i = 0; i < N; ++i) { if (mask[i] && std::isfinite(data[i])) { valid.push_back(data[i]); } }
 
 	if (valid.empty()) { return std::numeric_limits<double>::quiet_NaN(); }
 
@@ -141,7 +141,7 @@ double MeanWithMask(const std::vector<double>& data, const std::vector<bool>& ma
 double Median(const std::vector<double>& data)
 {
 	std::vector<double> filtered;
-	std::ranges::copy_if(data, std::back_inserter(filtered), [](const double v) { return std::isfinite(v) && !std::isnan(v); });
+	std::ranges::copy_if(data, std::back_inserter(filtered), [](const double v) { return std::isfinite(v); });
 	if (filtered.empty()) { return std::numeric_limits<double>::quiet_NaN(); }
 
 	const size_t Mid = filtered.size() / 2;
@@ -156,7 +156,7 @@ double Median(const std::vector<double>& data)
 double Quantile(const std::vector<double>& data, const double q)
 {
 	std::vector<double> filtered;
-	std::ranges::copy_if(data, std::back_inserter(filtered), [](const double v) { return std::isfinite(v) && !std::isnan(v); });
+	std::ranges::copy_if(data, std::back_inserter(filtered), [](const double v) { return std::isfinite(v); });
 	if (filtered.empty()) { return std::numeric_limits<double>::quiet_NaN(); }
 
 	std::ranges::sort(filtered); // Tri complet du tableau

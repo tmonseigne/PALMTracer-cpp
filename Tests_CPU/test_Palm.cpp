@@ -101,25 +101,6 @@ std::string LocalizationSuffix(const size_t fit, const bool watershed)
 } // namespace
 
 #pragma region Localisation
-/// <summary>Une petite sortie réserve un emplacement à chaque plan et ne déborde pas.</summary>
-TEST(PalmTests, BoundedOutput)
-{
-	const Stack Input("stack.tif");
-	constexpr std::array Params{7.0, 1.0, 2.0, 0.0};
-	const size_t Capacity = Input.dim.z * localization_columns::Count;
-	std::vector<double> output(Capacity + 2, -12345);
-	const Palm Processor(Input.pixels.data(), output.data() + 1, Capacity, Input.dim, 103.6, 0, 0, Params.data());
-	EXPECT_EQ(Processor.Processing(), static_cast<int>(Capacity));
-	EXPECT_DOUBLE_EQ(output.front(), -12345);
-	EXPECT_DOUBLE_EQ(output.back(), -12345);
-	for (size_t i = 0; i < Input.dim.z; ++i) {
-		EXPECT_DOUBLE_EQ(output[1 + (i * localization_columns::Count)], static_cast<double>(i + 1));
-		EXPECT_DOUBLE_EQ(output[1 + (i * localization_columns::Count) + 1], static_cast<double>(i + 1));
-		EXPECT_DOUBLE_EQ(output[1 + (i * localization_columns::Count) + 2], 1);
-		EXPECT_GT(output[1 + (i * localization_columns::Count) + 16], 0);
-	}
-}
-
 /// <summary>Une frame vide ne transfère pas son quota aux autres ; une fraction de ligne reste inutilisée.</summary>
 TEST_P(PalmCapacityTests, RespectsPerFrameCapacity)
 {

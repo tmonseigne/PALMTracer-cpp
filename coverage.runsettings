@@ -45,9 +45,10 @@
               </Exclude>
             </Sources>
 
-            <!-- Exclure GoogleTest par nom de fonction (C++ natif) -->
+            <!-- Exclure la bibliothèque standard et GoogleTest par nom de fonction (C++ natif) -->
             <Functions>
               <Exclude>
+                <Function>^std::.*</Function>
                 <Function>^testing::.*</Function>
                 <Function>^::testing::.*</Function>
                 <Function>.*\btesting(_internal)?\b.*</Function>
