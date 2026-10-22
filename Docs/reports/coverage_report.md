@@ -3,7 +3,7 @@
 \htmlonly
 <div class="test-report coverage-report">
 <p class="test-summary"><strong>88.20% line coverage</strong> · 2,944/3,338 lines covered · 394 uncovered · 34 files<br>Local Windows / Visual Studio 2026 / Debug / Microsoft Code Coverage · 21/10/2026 at 15:49:44 +0200 (test run start)</p>
-<p>CPU library only (<code>lib/</code>, excluding <code>lib/cuda/</code>). Counts refer to instrumented executable lines, not all source lines. Branch coverage is not measured. No target threshold.</p>
+<p>CPU library only (<code>lib/</code>). Counts refer to instrumented executable lines, not all source lines. Branch coverage is not measured. No target threshold.</p>
 <p>Couverture issue du fichier Visual Studio <code>2026-10-21.15_49_31.coverage</code>, associé au XML GoogleTest Debug : 394 tests réussis en 326,936 s. La date affichée est celle du début des tests ; l’horodatage de conversion Cobertura n’est pas utilisé. Le rapport de tests présente séparément l’exécution Release. Conversion des résultats existants, sans nouvelle exécution.</p>
 <div class="test-table-scroll"><table class="test-results coverage-results">
 <thead><tr><th>File / Uncovered Lines</th><th>Line Coverage</th><th>Covered / Total</th></tr></thead><tbody>

@@ -135,7 +135,7 @@ def title_case(value: str) -> str:
 	value = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value).replace("_", " ")
 	value = re.sub(r"([a-z])([0-9])", r"\1 \2", value)
 	value = re.sub(r"\b([23]) D\b", r"\1D", value)
-	acronyms = {"sp", "tr", "loc", "psf", "fft", "msd", "cpu", "gpu", "xy", "xyz", "dft", "id"}
+	acronyms = {"sp", "tr", "loc", "psf", "fft", "msd", "cpu", "xy", "xyz", "dft", "id"}
 	return " ".join(word.upper() if word.lower() in acronyms else word[:1].upper() + word[1:] for word in value.split())
 
 

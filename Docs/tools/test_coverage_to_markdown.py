@@ -13,12 +13,12 @@ class CoverageReportTests(unittest.TestCase):
 
 	# --------------------------------------------------
 	def setUp(self):
-		"""Prépare un cœur CPU, un prototype GPU et un fichier hors périmètre."""
+		"""Prépare un cœur CPU et un fichier hors périmètre."""
 		self.directory = tempfile.TemporaryDirectory()
 		self.addCleanup(self.directory.cleanup)
 		self.root = Path(self.directory.name).resolve()
-		(self.root / "lib" / "cuda").mkdir(parents=True)
-		for name in ("lib/example.cpp", "lib/cuda/example.cpp", "test.cpp"):
+		(self.root / "lib").mkdir(parents=True)
+		for name in ("lib/example.cpp", "test.cpp"):
 			(self.root / name).write_text("first\nif (x < 3 && y > 2) {}\nlast\n", encoding="utf-8")
 
 	# --------------------------------------------------
@@ -35,13 +35,13 @@ class CoverageReportTests(unittest.TestCase):
 
 	# --------------------------------------------------
 	def test_scope_and_source_roots(self):
-		"""Les chemins absolus ou relatifs sont acceptés sans inclure GPU, tests ou fichiers externes."""
+		"""Les chemins absolus ou relatifs sont acceptés sans inclure les tests ou les fichiers externes."""
 		for filename in ("lib/example.cpp", str(self.root / "lib/example.cpp"), "example.cpp"):
 			with self.subTest(filename=filename):
 				xml = ET.Element("coverage")
 				ET.SubElement(ET.SubElement(xml, "sources"), "source").text = str(self.root / "lib")
 				classes = ET.SubElement(ET.SubElement(ET.SubElement(xml, "packages"), "package"), "classes")
-				for name in (filename, "lib/cuda/example.cpp", "test.cpp", "../../elsewhere.cpp"):
+				for name in (filename, "test.cpp", "../../elsewhere.cpp"):
 					ET.SubElement(ET.SubElement(ET.SubElement(classes, "class", filename=name), "lines"), "line", number="1", hits="1")
 				self.assertEqual([file.path for file in parse_coverage(xml, self.root)], [self.root / "lib/example.cpp"])
 

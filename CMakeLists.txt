@@ -58,9 +58,7 @@ endfunction()
 
 # === Files ===
 file(GLOB_RECURSE CPU_HDRS CONFIGURE_DEPENDS "lib/*.hpp")
-list(FILTER CPU_HDRS EXCLUDE REGEX "[/\\]cuda[/\\]")
 file(GLOB_RECURSE CPU_SRC CONFIGURE_DEPENDS "lib/*.cpp")
-list(FILTER CPU_SRC EXCLUDE REGEX "[/\\]cuda[/\\]")
 file(GLOB_RECURSE TESTS_FILES CONFIGURE_DEPENDS "Tests_CPU/*.cpp" "Tests_CPU/*.hpp")
 # Les diagnostics personnels sont compilés uniquement par leurs projets locaux.
 list(FILTER TESTS_FILES EXCLUDE REGEX "_local\\.(cpp|hpp)$")

@@ -42,7 +42,7 @@ def source_path(filename: str, root: Path, sources: list[str]) -> Path | None:
 		candidates.append(root / base / name)
 	for candidate in candidates:
 		path = candidate.resolve()
-		if path.is_relative_to(root / "lib") and not path.is_relative_to(root / "lib" / "cuda") and path.is_file():
+		if path.is_relative_to(root / "lib") and path.is_file():
 			return path
 	return None
 
@@ -74,7 +74,7 @@ def render_report(files: list[FileCoverage], root: Path, label: str, timestamp: 
 	lines = ["# Coverage report {#coverage_report}", "", r"\htmlonly", '<div class="test-report coverage-report">',
 			 (f'<p class="test-summary"><strong>{summary_rate} line coverage</strong> · {covered:,}/{total:,} lines covered · '
 			  f'{total - covered:,} uncovered · {len(files)} files<br>{escape(label)} · {escape(timestamp)}</p>'),
-			 ('<p>CPU library only (<code>lib/</code>, excluding <code>lib/cuda/</code>). '
+			 ('<p>CPU library only (<code>lib/</code>). '
 			  'Counts refer to instrumented executable lines, not all source lines. Branch coverage is not measured. No target threshold.</p>'),
 			 '<div class="test-table-scroll"><table class="test-results coverage-results">',
 			 '<thead><tr><th>File / Uncovered Lines</th><th>Line Coverage</th><th>Covered / Total</th></tr></thead><tbody>']
