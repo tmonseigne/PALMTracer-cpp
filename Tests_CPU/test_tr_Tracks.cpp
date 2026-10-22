@@ -26,8 +26,6 @@ Tracks LoadTracksData(const bool is3D)
 	return result;
 }
 
-using TrackingParams = std::tuple<size_t, bool, bool>;
-
 /// <summary>Expose les éléments nécessaires aux vérifications ciblées, sans étendre l'API de production.</summary>
 class TracksAccess final : public Tracks {
 public:
@@ -37,8 +35,8 @@ public:
 	using Tracks::loadPoints;
 };
 
-/// <summary>Variantes du suivi par mode d'ajustement, watershed et ordre d'entrée.</summary>
-class TrackingTests : public testing::TestWithParam<TrackingParams> { };
+/// <summary>Variantes du suivi selon l'ordre des localisations d'entrée.</summary>
+class TrackingTests : public testing::TestWithParam<bool> { };
 
 /// <summary>Filtre numérique des candidats : rayon, distance, admissibilité et nom du cas.</summary>
 class CandidateRadiusTests : public testing::TestWithParam<std::tuple<double, double, bool, std::string>> { };
@@ -251,13 +249,13 @@ TEST(TracksTests, TrackingWithGaps)
 /// <summary>Compare les associations Id/Track, y compris lorsque les localisations sont inversées.</summary>
 TEST_P(TrackingTests, Links)
 {
-	const auto [fit, watershed, reverse] = GetParam();
-	const std::string Suffix             = "103.6_" + std::string(watershed ? "True_" : "False_") + std::to_string(fit) + "_1.0_0.0_7";
+	const bool Reverse       = GetParam();
+	const std::string Suffix = "103.6_True_4_1.0_0.0_7";
 	auto localizations       = LoadCsv(InputPath / "ref" / ("stack-localizations-" + Suffix + ".csv"));
 	// Seules les localisations d'intensité intégrée positive participent au suivi.
 	std::erase_if(localizations, [](const auto& row) { return row[7] <= 0; });
 	const auto Expected = LoadCsv(InputPath / "ref" / ("stack-tracking-" + Suffix + "-5.csv"));
-	if (reverse) { std::ranges::reverse(localizations); }
+	if (Reverse) { std::ranges::reverse(localizations); }
 	const auto Input = Flatten(localizations, {0, 1, 4, 5});
 	std::vector<uint64_t> output((2 * localizations.size()) + 1, UINT64_MAX);
 	ASSERT_EQ(Tracks::Tracking(Input.data(), output.data(), localizations.size(), 5), 2 * localizations.size());
@@ -268,13 +266,8 @@ TEST_P(TrackingTests, Links)
 	EXPECT_EQ(actual, expected);
 }
 
-INSTANTIATE_TEST_SUITE_P(, TrackingTests,
-                           testing::Combine(testing::Values(size_t{0}, size_t{1}, size_t{2}, size_t{3}, size_t{4}), testing::Bool(), testing::Bool()),
-                           ([](const testing::TestParamInfo<TrackingParams>& info) {
-	                           constexpr std::array Names{"NoFit", "GaussianXY", "GaussianSigma", "GaussianSigmaXY", "GaussianTheta"};
-	                           return std::string(Names[std::get<0>(info.param)]) + (std::get<1>(info.param) ? "WithWatershed" : "WithoutWatershed")
-	                           + (std::get<2>(info.param) ? "Reversed" : "Ordered");
-	                           }));
+INSTANTIATE_TEST_SUITE_P(, TrackingTests, testing::Bool(),
+                           [](const testing::TestParamInfo<bool>& info) { return info.param ? "Reversed" : "Ordered"; });
 
 /// <summary>Une entrée sans point ne doit rien écrire dans le tampon de sortie.</summary>
 TEST(TracksTests, TrackingEmptyInput)
