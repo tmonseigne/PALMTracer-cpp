@@ -48,7 +48,7 @@ constexpr size_t SegIntensity = 15; ///< Intensité de la segmentation.
 constexpr size_t Surface      = 16; ///< Surface de la segmentation en pixels carrés.
 constexpr size_t Circularity  = 17; ///< Rapport du plus petit au plus grand écart type, ou 1 si indéfini.
 constexpr size_t Count        = 18; ///< Nombre de colonnes d'une localisation.
-} // namespace localization_columns
+}                                   // namespace localization_columns
 
 constexpr double EPSILON = 1e-7;
 
@@ -61,7 +61,7 @@ constexpr size_t Y            = 3; ///< Position initiale Y en pixels, à partir
 constexpr size_t SegIntensity = 4; ///< Intensité de segmentation fournie par l'appelant.
 constexpr size_t Surface      = 5; ///< Surface de segmentation fournie, en pixels carrés.
 constexpr size_t Count        = 6; ///< Nombre de colonnes d'une position initiale.
-} // namespace fitting_input_columns
+}                                  // namespace fitting_input_columns
 
 //==================================================
 //==================== TRACKING ====================
@@ -80,7 +80,7 @@ constexpr size_t Z         = 5; ///< Position axiale, conservée sans conversion
 constexpr size_t Intensity = 6; ///< Intensité intégrée.
 constexpr size_t Surface   = 7; ///< Surface en pixels carrés.
 constexpr size_t Count     = 8; ///< Nombre de colonnes d'une trajectoire.
-} // namespace tracking_columns
+}                               // namespace tracking_columns
 
 /// <summary>Indices des colonnes de l'entrée compacte servant à associer les points.</summary>
 namespace tracking_input_columns {
@@ -89,14 +89,14 @@ constexpr size_t Plane = 1; ///< Numéro du plan.
 constexpr size_t X     = 2; ///< Position X en pixels.
 constexpr size_t Y     = 3; ///< Position Y en pixels.
 constexpr size_t Count = 4; ///< Nombre de colonnes de l'entrée compacte.
-} // namespace tracking_input_columns
+}                           // namespace tracking_input_columns
 
 /// <summary>Indices des colonnes de la sortie d'association des points.</summary>
 namespace tracking_output_columns {
 constexpr size_t Id    = 0; ///< Identifiant de localisation.
 constexpr size_t Track = 1; ///< Identifiant de trajectoire.
 constexpr size_t Count = 2; ///< Nombre de colonnes de la sortie d'association.
-} // namespace tracking_output_columns
+}                           // namespace tracking_output_columns
 
 //=================================================
 //==================== SPLINES ====================

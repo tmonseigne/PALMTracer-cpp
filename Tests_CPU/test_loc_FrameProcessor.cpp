@@ -63,7 +63,7 @@ TEST_P(FrameProcessorTests, ReusesWorkspaceAcrossImagesAndThresholds)
 }
 
 INSTANTIATE_TEST_SUITE_P(, FrameProcessorTests, testing::Values(size_t{0}, size_t{4}),
-                         [](const testing::TestParamInfo<size_t>& info) { return info.param == 0 ? "NoFit" : "GaussianTheta"; });
+                           [](const testing::TestParamInfo<size_t>& info) { return info.param == 0 ? "NoFit" : "GaussianTheta"; });
 
 /// <summary>Capacités indépendantes du tampon de localisations d'une image.</summary>
 class FrameCapacityTests : public testing::TestWithParam<size_t> { };
