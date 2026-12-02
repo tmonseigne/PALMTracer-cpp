@@ -60,7 +60,7 @@ private:
 	/// </remarks>
 	static void computeMSD(const Track& track, size_t start, size_t end, std::vector<double>& msd);
 
-	static constexpr double MINIMUM_INSTANT_DIFFUSION = 1e-6; ///< Plancher historique de diffusion instantanée.
+	static constexpr double MINIMUM_INSTANT_DIFFUSION = 1e-5; ///< Plancher historique des coefficients de diffusion exportés (µm²/s).
 
 	/// <summary>Estime le coefficient de diffusion local (Instant D) dans chaque fenêtre glissante de la trajectoire.
 	/// Avec \f$L=\mathrm{fitLength}\f$, la fenêtre contient \f$L+1\f$ détections successives et avance d'une détection à la fois.
