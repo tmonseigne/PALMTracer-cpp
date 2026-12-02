@@ -8,6 +8,8 @@
 ///-------------------------------------------------------------------------------------------------
 #include "TrackAnalysis.hpp"
 
+#include <cmath>
+
 #include "Fit.hpp"
 
 namespace palm_tracer::tracking::analysis {
@@ -19,7 +21,7 @@ TrackAnalysis::Results TrackAnalysis::Compute(const std::vector<Track>& tracks) 
 	// Réserve une ligne par trajectoire dans chaque tableau pour que les threads gardent le même ordre de sortie.
 	results.msd.resize(TrackCount);
 	results.instantDiffusion.resize(TrackCount);
-	results.fit.resize(TrackCount);
+	results.fits.resize(TrackCount);
 
 	#pragma omp parallel for
 	for (int i = 0; i < static_cast<int>(TrackCount); ++i) {
@@ -28,7 +30,7 @@ TrackAnalysis::Results TrackAnalysis::Compute(const std::vector<Track>& tracks) 
 
 		auto& msd = results.msd[Index];
 		computeMSD(CurrentTrack, 0, CurrentTrack.points.size(), msd);
-		if (!msd.empty()) { computeFitMetrics(CurrentTrack, msd, results.fit[Index]); }
+		if (!msd.empty()) { computeFitMetrics(CurrentTrack, msd, results.fits[Index]); }
 		// Chaque fenêtre construit son propre MSD local. Le MSD global agrège des paires extérieures à ces fenêtres.
 		computeInstantDiffusion(CurrentTrack, results.instantDiffusion[Index]);
 	}
@@ -68,24 +70,22 @@ void TrackAnalysis::computeMSD(const Track& track, const size_t start, const siz
 void TrackAnalysis::computeInstantDiffusion(const Track& track, std::vector<double>& result) const
 {
 	const auto& Points = track.points;
-	if (params_.fitLength < 1 || params_.fitLength >= Points.size()) { return; }
-	const size_t WindowSize = params_.fitLength + 1; // Par exemple, cinq détections pour ajuster les écarts de 1 à 4 plans.
+	if (fitLength_ < 1 || fitLength_ >= Points.size()) { return; }
+	const size_t WindowSize = fitLength_ + 1; // Par exemple, cinq détections pour ajuster les écarts de 1 à 4 plans.
 	// Le MSD d'une diffusion brownienne croît comme 2*d*D*t. La droite utilise k plans, donc t = k*Δt.
-	const double SlopeDivisor = (params_.is3D ? 6.0 : 4.0) * params_.exposureTime;
-	const auto WindowCount    = Points.size() - params_.fitLength; // Nombre de fenêtres complètes.
+	const double SlopeDivisor = (is3D_ ? 6.0 : 4.0) * timeStep_;
+	const auto WindowCount    = Points.size() - fitLength_; // Nombre de fenêtres complètes.
 	result.assign(WindowCount, -1.0);
-	auto fitParams = params_;
-	fitParams.mode = fit_mode::linear; // Instant D ajuste une droite, quel que soit le modèle global sélectionné.
 
 	#pragma omp parallel for
 	for (int i = 0; i < static_cast<int>(WindowCount); ++i) {
-		Fit fit(fitParams);
+		Fit fit(fit_mode::linear, fitLength_);
 		std::vector<double> msd;
 		// Seules les paires internes à cette fenêtre alimentent son MSD local.
 		computeMSD(track, i, i + WindowSize, msd);
 		// Une fenêtre avec des trous peut couvrir plus de plans que le nombre d'écarts à ajuster.
-		if (msd.size() > params_.fitLength) { msd.resize(params_.fitLength); }
-		if (msd.size() < params_.fitLength) { continue; }
+		if (msd.size() > fitLength_) { msd.resize(fitLength_); }
+		if (msd.size() < fitLength_) { continue; }
 		const double Score = fit.Compute(msd);
 
 		// L'ajustement local exige une valeur de MSD pour chacun des écarts demandés.
@@ -96,87 +96,52 @@ void TrackAnalysis::computeInstantDiffusion(const Track& track, std::vector<doub
 }
 
 //-------------------------------------------------------------------------------------------------
-void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<double>& msd, std::vector<double>& result) const
+void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<double>& msd, FitResults& result) const
 {
-	const auto& Points        = track.points;
-	const double SlopeDivisor = (params_.is3D ? 6.0 : 4.0) * params_.exposureTime; // 2*d*Δt
+	if (msd.size() < 2) { return; }
+	const auto& First         = track.points.front();
+	const auto& Last          = track.points.back();
+	const auto PlaneSpan      = static_cast<double>(Last.plane_ - First.plane_);
+	const double SlopeDivisor = (is3D_ ? 6.0 : 4.0) * timeStep_; // 2*d*Δt
+
+	result.length = PlaneSpan + 1;
+	for (const auto& Detection : track.points) { result.intensity += Detection.intensity_; }
 
 	// Le linéaire initial porte sur les petits écarts du MSD calculé sur toute la trajectoire.
-	auto fitParams = params_;
-	fitParams.mode = fit_mode::linear;
-	Fit fit(fitParams);
-	double score                  = fit.Compute(msd);
-	std::vector<double> fitValues = fit.GetP();
-	// La ligne d'ajustement exige un linéaire initial valide sur tous les écarts demandés.
-	if ((score < 0) || fit.HasBlink()) { return; }
-
-	const double InitialD     = fitValues[0] / SlopeDivisor; // Coefficient de diffusion estimé aux petits écarts.
-	const double InitialMSD   = fitValues[1];                // MSD prédit à zéro plan d'écart.
-	const double InitialScore = score;                       // Corrélation de Pearson au carré.
-
-	// Le modèle global utilise toute la série MSD. L'ajusteur ignore les écarts sans paire.
-	fitParams.mode      = params_.mode;
-	fitParams.fitLength = msd.size();
-
-	fit.SetMode(fitParams);
-	score     = fit.Compute(msd);
-	fitValues = fit.GetP();
-	if (score < 0) { return; }
-	// Le rayon historique utilise a+b sous la racine, avec a le plateau et b la valeur du modèle à k0.
-	if (params_.mode == fit_mode::exponential && fitValues[1] + fitValues[3] <= 0) { return; }
-
-	// Alloue et remplit la ligne finale seulement si les deux ajustements ont abouti.
-	result.resize(getFitResultSize(params_.mode));
-	const auto PlaneSpan = static_cast<double>(Points.back().plane_ - Points.front().plane_);
-	size_t column        = 0;
-	result[column++]     = PlaneSpan + 1; // Étendue en plans, extrémités incluses, y compris les plans manquants.
-	result[column]       = 0.0;
-	for (const auto& Detection : Points) { result[column] += Detection.intensity_; } // Intensité totale de la trajectoire.
-	column++;
-	result[column++] = InitialD < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : InitialD;
-	result[column++] = InitialMSD;
-	result[column++] = InitialScore;
-
-	// Conserve l'ordre historique des colonnes propres à chaque modèle dans le tampon de la DLL.
-	switch (params_.mode) {
-		case fit_mode::linear: {
-			const double D   = fitValues[0] / SlopeDivisor; // Pente du linéaire global convertie en coefficient de diffusion.
-			result[column++] = D < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : D;
-			result[column++] = fitValues[1];
-			result[column]   = score;
-			break;
-		}
-		case fit_mode::power: {
-			result[column++] = fitValues[0]; // Exposant α du modèle K*k^α + b.
-			result[column++] = fitValues[1]; // Coefficient multiplicateur K.
-			result[column++] = score;
-
-			const auto& First = Points.front();
-			const auto& Last  = Points.back();
-			// Ramène le déplacement net à un plan, puis le divise par le temps entre plans pour obtenir la vitesse.
-			const auto DistancePerPlane = Last.GetDistance(First) / static_cast<double>(Last.plane_ - First.plane_);
-			result[column]              = DistancePerPlane / params_.exposureTime;
-			break;
-		}
-		case fit_mode::exponential: {
-			result[column++] = fitValues[1];                        // Plateau
-			result[column++] = fitValues[2] / params_.exposureTime; // Valeur de tau selon la convention de l'export historique.
-			result[column++] = fitValues[3];                        // Valeur du modèle à l'écart k0.
-			result[column++] = score;
-			result[column]   = std::sqrt(0.75 * (fitValues[1] + fitValues[3]));
-			break;
-		}
+	Fit fit(fit_mode::linear, fitLength_);
+	const double InitialScore = fit.Compute(msd);
+	if (!(InitialScore < 0) && !fit.HasBlink()) {
+		const auto Values = fit.GetP();
+		const double D    = Values[0] / SlopeDivisor;
+		result.initial    = std::array{D < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : D, Values[1], InitialScore};
 	}
-}
 
-//-------------------------------------------------------------------------------------------------
-size_t TrackAnalysis::getFitResultSize(const fit_mode mode)
-{
-	switch (mode) {
-		case fit_mode::linear: return 8;       // [L, I, Da, Db, Derr, a, b, err]
-		case fit_mode::power: return 9;        // [L, I, Da, Db, Derr, α, a, err, μ(dist)]
-		case fit_mode::exponential: return 10; // [L, I, Da, Db, Derr, a, τ, b, err, sqrt(3/4*(b+a))]
+	// Les trois modèles globaux utilisent le même MSD. Le solveur ignore les écarts sans paire.
+	// Un ajustement initial indisponible ne rend pas les modèles globaux indisponibles.
+	fit.SetMode(fit_mode::linear, msd.size());
+	const double LinearScore = fit.Compute(msd);
+	if (!(LinearScore < 0)) {
+		const auto Values = fit.GetP();
+		const double D    = Values[0] / SlopeDivisor;
+		result.linear     = std::array{D < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : D, Values[1], LinearScore};
 	}
-	return 0;
+
+	fit.SetMode(fit_mode::power, msd.size());
+	const double PowerScore = fit.Compute(msd);
+	if (!(PowerScore < 0)) {
+		const auto Values           = fit.GetP();
+		const auto DistancePerPlane = Last.GetDistance(First) / PlaneSpan;
+		result.power                = std::array{Values[0], Values[1], PowerScore, DistancePerPlane / timeStep_};
+	}
+
+	fit.SetMode(fit_mode::exponential, msd.size());
+	const double ExponentialScore = fit.Compute(msd);
+	if (ExponentialScore < 0) { return; }
+	const auto Values    = fit.GetP();
+	// Le rayon historique utilise a+b, avec a le plateau et b la valeur du modèle à k0.
+	const double RadiusTerm = Values[1] + Values[3];
+	if (RadiusTerm <= 0) { return; }
+	// Conserve la conversion historique de tau pour l'export actuel.
+	result.exponential = std::array{Values[1], Values[2] / timeStep_, Values[3], ExponentialScore, std::sqrt(0.75 * RadiusTerm)};
 }
 } // namespace palm_tracer::tracking::analysis

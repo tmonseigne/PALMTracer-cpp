@@ -9,6 +9,9 @@
 #include "TrackAnalysisAdapter.hpp"
 
 #include <algorithm>
+#include <array>
+#include <optional>
+#include <span>
 #include <stdexcept>
 
 #include "tracking/TrackAnalysis.hpp"
@@ -16,17 +19,43 @@
 
 namespace palm_tracer::cpu {
 namespace {
+using fit_results = palm_tracer::tracking::analysis::TrackAnalysis::FitResults;
+
+/// <summary>Écrit une ligne irrégulière avec son identifiant et ses mesures.</summary>
+void WriteAnalysisRow(double*& output, const size_t id, const std::span<const double> values, const std::span<const double> extra = {})
+{
+	// Le format DLL compte l'identifiant dans la longueur et termine le tableau par -1.
+	*output++ = static_cast<double>(1 + values.size() + extra.size());
+	*output++ = static_cast<double>(id);
+	output    = std::ranges::copy(values, output).out;
+	output    = std::ranges::copy(extra, output).out;
+}
+
 /// <summary>Écrit les lignes d'analyse avec les identifiants lus dans les trajectoires d'entrée.</summary>
 void SendAnalysisTable(const std::vector<palm_tracer::tracking::Track>& tracks, const std::vector<std::vector<double>>& rows, double* output)
 {
 	if (output == nullptr) { throw std::invalid_argument{"Irregular2dArrayToOutputChecked: `output` nul."}; }
 	for (size_t i = 0; i < rows.size(); ++i) {
 		const auto& Row = rows[i];
-		if (Row.empty()) { continue; }
-		// Le format DLL compte l'identifiant dans la longueur et termine le tableau par -1.
-		*output++ = static_cast<double>(Row.size() + 1);
-		*output++ = static_cast<double>(tracks[i].id);
-		output    = std::ranges::copy(Row, output).out;
+		if (!Row.empty()) { WriteAnalysisRow(output, tracks[i].id, Row); }
+	}
+	*output = -1.0;
+}
+
+/// <summary>Projette un modèle du tableau commun dans le format historique de la DLL.</summary>
+template <size_t N>
+void SendFitTable(const std::vector<palm_tracer::tracking::Track>& tracks, const std::vector<fit_results>& rows,
+                  std::optional<std::array<double, N>> fit_results::* model, double* output)
+{
+	if (output == nullptr) { throw std::invalid_argument{"Irregular2dArrayToOutputChecked: `output` nul."}; }
+	for (size_t i = 0; i < rows.size(); ++i) {
+		const auto& Row   = rows[i];
+		const auto& Model = Row.*model;
+		// L'interface actuelle ne transmet que les lignes avec un ajustement initial et un modèle global valides.
+		if (!Row.initial || !Model) { continue; }
+		const auto& Initial = *Row.initial;
+		const std::array Common{Row.length, Row.intensity, Initial[0], Initial[1], Initial[2]};
+		WriteAnalysisRow(output, tracks[i].id, Common, *Model);
 	}
 	*output = -1.0;
 }
@@ -34,31 +63,12 @@ void SendAnalysisTable(const std::vector<palm_tracer::tracking::Track>& tracks, 
 
 bool AnalyzeTracks(const double* input, double* outputMSD, double* outputInd, double* outputFit, const uint64_t nRow,
                    const bool isMSD, const bool isInd, const bool is3D,
-                   const double pixelSize, const double exposureTime, const uint64_t fitMode, const double* fitParams)
+                   const double pixelSize, const double timeStep, const uint64_t fitMode, const double* fitParams)
 {
-	palm_tracer::tracking::ComputesParams params = {
-		.mode = palm_tracer::tracking::fit_mode::linear,
-		.fitLength = static_cast<uint64_t>(fitParams[0]),
-		.is3D = is3D,
-		.pixelSize = pixelSize,
-		.exposureTime = exposureTime
-	};
-	switch (fitMode) {
-		case 2: {
-			params.mode = palm_tracer::tracking::fit_mode::power;
-			break;
-		}
-		case 3: {
-			params.mode = palm_tracer::tracking::fit_mode::exponential;
-			break;
-		}
-		default: break;
-	}
-
 	palm_tracer::tracking::Tracks tracks;
 	// Charge XY avec la taille de pixel fournie. Z arrive déjà dans l'unité d'analyse.
 	tracks.LoadTracks(input, nRow, pixelSize);
-	const palm_tracer::tracking::analysis::TrackAnalysis Analysis(params);
+	const palm_tracer::tracking::analysis::TrackAnalysis Analysis(static_cast<size_t>(fitParams[0]), is3D, timeStep);
 	// Conserve les trois tableaux ensemble jusqu'à ce que le calcul soit terminé, puis les sérialise.
 	const auto& Tracks = tracks.GetTracks();
 	const auto Results = Analysis.Compute(Tracks);
@@ -66,7 +76,15 @@ bool AnalyzeTracks(const double* input, double* outputMSD, double* outputInd, do
 	// Les indicateurs de l'interface DLL gouvernent l'écriture. Une sortie désactivée peut avoir un tampon nul.
 	if (isMSD) { SendAnalysisTable(Tracks, Results.msd, outputMSD); }
 	if (isInd) { SendAnalysisTable(Tracks, Results.instantDiffusion, outputInd); }
-	if (fitMode != 0) { SendAnalysisTable(Tracks, Results.fit, outputFit); }
+	switch (fitMode) {
+		case 0: break;
+		case 2: SendFitTable(Tracks, Results.fits, &fit_results::power, outputFit);
+			break;
+		case 3: SendFitTable(Tracks, Results.fits, &fit_results::exponential, outputFit);
+			break;
+		default: SendFitTable(Tracks, Results.fits, &fit_results::linear, outputFit);
+			break;
+	}
 	return true;
 }
 } // namespace palm_tracer::cpu

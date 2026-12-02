@@ -21,14 +21,14 @@ namespace palm_tracer::cpu {
 /// <param name="isInd">Active l'écriture du tableau de diffusion instantanée.</param>
 /// <param name="is3D">Active les conventions de diffusion tridimensionnelle.</param>
 /// <param name="pixelSize">Échelle des coordonnées XY en unités physiques par pixel.</param>
-/// <param name="exposureTime">Intervalle entre deux plans, en secondes.</param>
+/// <param name="timeStep">Pas de temps entre deux plans consécutifs, en secondes.</param>
 /// <param name="fitMode">Zéro désactive l'écriture du tableau. Deux sélectionne la puissance, trois l'exponentielle, sinon le modèle est linéaire.</param>
 /// <param name="fitParams">Paramètres empruntés ; le premier élément contient la longueur d’ajustement.</param>
 /// <returns>Vrai lorsque l’exécution se termine normalement.</returns>
 /// <remarks>Les tampons activés doivent être suffisamment grands pour leurs résultats et la sentinelle finale.
-/// La classe d'analyse calcule les trois tableaux en un seul appel. L'adaptateur écrit les sorties activées après le calcul.
+/// La classe d'analyse calcule les trois modèles en un seul appel. L'adaptateur transmet le modèle sélectionné au format historique.
 /// L’initialisation globale d’OpenMP reste à la charge de l’export DLL.</remarks>
 bool AnalyzeTracks(const double* input, double* outputMSD, double* outputInd, double* outputFit, uint64_t nRow,
                    bool isMSD, bool isInd, bool is3D,
-                   double pixelSize, double exposureTime, uint64_t fitMode, const double* fitParams);
+                   double pixelSize, double timeStep, uint64_t fitMode, const double* fitParams);
 } // namespace palm_tracer::cpu

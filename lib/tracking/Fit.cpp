@@ -11,17 +11,15 @@
 
 namespace palm_tracer::tracking {
 //-------------------------------------------------------------------------------------------------
-Fit::Fit(const ComputesParams& p) { SetMode(p); }
+Fit::Fit(const fit_mode mode, const size_t fitLength) { SetMode(mode, fitLength); }
 
 //-------------------------------------------------------------------------------------------------
-void Fit::SetMode(const ComputesParams& p)
+void Fit::SetMode(const fit_mode mode, const size_t fitLength)
 {
-	mode_  = p.mode;
+	mode_  = mode;
 	pSize_ = getPSize();
 
-	// Parsing des paramètres de Fit (pour le moment non implémenté à par fitLength)...
-	// Récupération du Fit length et allocation des tableaux dépendant de la taille de la fenêtre
-	SetFitLength(p);
+	SetFitLength(fitLength);
 
 	// Allocation des tableaux dépendant du nombre de paramètres, l'utilisation de Assign qui remet à 0 les éléments au lieu du resize qui ne met à 0 que les
 	// nouveaux.
@@ -33,9 +31,9 @@ void Fit::SetMode(const ComputesParams& p)
 }
 
 //-------------------------------------------------------------------------------------------------
-void Fit::SetFitLength(const ComputesParams& p)
+void Fit::SetFitLength(const size_t fitLength)
 {
-	fitLength_ = p.fitLength;
+	fitLength_ = fitLength;
 	x_.assign(fitLength_, 0.0);
 	y_.assign(fitLength_, 0.0);
 	f_.assign(fitLength_, 0.0);
@@ -51,14 +49,14 @@ double Fit::Compute(const std::vector<double>& input)
 	// Initialisation
 	fillXY(input);
 	if (fitLength_ < 2) {
-		SetFitLength(ComputesParams{.fitLength = ConfiguredLength});
+		SetFitLength(ConfiguredLength);
 		return -1; // Sécurité supplémentaire en cas de scintillement massif.
 	}
 	initP();
 	double lambda = 0.001, lambdaOld = lambda, lambdaFactor = LAMBDA_FACTOR_HIGH,
 	       errOld = computeError(p_);
 	if (!std::isfinite(errOld)) {
-		if (fitLength_ != ConfiguredLength) { SetFitLength(ComputesParams{.fitLength = ConfiguredLength}); }
+		if (fitLength_ != ConfiguredLength) { SetFitLength(ConfiguredLength); }
 		return -1;
 	}
 
@@ -110,7 +108,7 @@ double Fit::Compute(const std::vector<double>& input)
 		}
 	}
 	const double Score = computeR2(p_); // Calculer le R2 sur les seuls lags valides avant de restaurer les buffers.
-	if (fitLength_ != ConfiguredLength) { SetFitLength(ComputesParams{.fitLength = ConfiguredLength}); }
+	if (fitLength_ != ConfiguredLength) { SetFitLength(ConfiguredLength); }
 	return Score;
 }
 

@@ -10,12 +10,27 @@
 ///-------------------------------------------------------------------------------------------------
 
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
-#include "ComputesParams.hpp"
 
 namespace palm_tracer::tracking {
+/// <summary>Mode du modèle d'ajustement pour l'analyse statistique des trajectoires.
+/// L'ajustement cherche le vecteur de paramètres <c>p</c> qui minimise la somme des carrés :
+/// \f[ \Phi(p) = \sum_{i=0}^{N-1}\big(y_i - f(x_i; p)\big)^2 \f] (moindres carrés non pondérés).
+/// La qualité peut être évaluée via <see cref="Fit::computeR2"/>.</summary>
+/// <remarks>
+/// D'autres cas (espace spectral, histogrammes) pourront être ajoutés ultérieurement :
+/// - spectral : polynôme bidimensionnel, translation, affine (avec/sans translation), polywarp ;
+/// - histogrammes : gaussien, bi-gaussien ; et méthodes directes diverses (polynôme d'ordre 3, astigmatisme 3D, NeNa, gaussien).
+/// </remarks>
+enum class fit_mode : uint8_t {
+	linear,     ///< Paramètres \f$ p = [a,\, b] \f$ pour \f$ f(x) = a\,x + b \f$.
+	power,      ///< Paramètres \f$ p = [\alpha,\, a,\, b] \f$ pour \f$ f(x) = a\,x^{\alpha} + b \f$.
+	exponential ///< Paramètres \f$ p = [x_0,\, a,\, \tau,\, b] \f$ pour \f$ f(x) = (b - a)\,\exp\!\big(-(x - x_0)/\tau\big) + a \f$.
+};
+
 /// <summary>
 /// Moteur d'ajustement non linéaire (Levenberg–Marquardt) pour séries 1D (ex. MSD), supportant trois modèles : linéaire, puissance et exponentiel.
 /// Le but est de trouver le vecteur de paramètres <c>p</c> qui minimise la somme des carrés des résidus
@@ -26,31 +41,33 @@ namespace palm_tracer::tracking {
 /// </summary>
 class Fit {
 public:
-	/// <summary>Constructeur par défaut de la classe <see cref="Fit"/>.</summary>
-	/// <param name="p">Paramètres de configuration des calculs.</param>
-	explicit Fit(const ComputesParams& p);
+	/// <summary>Prépare le modèle et les buffers du solveur.</summary>
+	/// <param name="mode">Modèle à ajuster.</param>
+	/// <param name="fitLength">Nombre d’écarts fournis au solveur.</param>
+	Fit(fit_mode mode, size_t fitLength);
 
 	/// <summary>Configure le mode d'ajustement et initialise les structures internes en conséquence.\n
 	/// Appelle <c><see cref="SetFitLength"/>(...)</c> pour allouer les tableaux dépendant de la fenêtre, puis redimensionne les structures liées au nombre de
 	/// paramètres (<see cref="pSize_"/>).</summary>
-	/// <param name="p">Paramètres de configuration des calculs.</param>
+	/// <param name="mode">Modèle à ajuster.</param>
+	/// <param name="fitLength">Nombre d’écarts fournis au solveur.</param>
 	/// <remarks>
 	/// - Met à jour <see cref="mode_"/> puis <see cref="pSize_"/> via <c>getPSize()</c>.\n
 	/// - Appelle <c><see cref="SetFitLength"/>(...)</c> : <see cref="x_"/>, <see cref="y_"/>, <see cref="f_"/>, <see cref="df_"/> sont redimensionnés.\n
 	/// - Alloue/resize <see cref="p_"/>, <see cref="alpha_"/> (taille \f$p_{Size} \times (p_{Size}+1)\f$), <see cref="alphaR_"/> (\f$p_{Size} \times
 	/// p_{Size}\f$), <see cref="beta_"/>, <see cref="pTry_"/>.\n
 	/// </remarks>
-	void SetMode(const ComputesParams& p);
+	void SetMode(fit_mode mode, size_t fitLength);
 
 	/// <summary>Définit la longueur de fenêtre <see cref="fitLength_"/> et alloue les buffers de données associés.</summary>
-	/// <param name="p">Paramètres de configuration des calculs.</param>
+	/// <param name="fitLength">Nombre d’écarts fournis au solveur.</param>
 	/// <remarks>
 	/// - Redimensionne  <see cref="x_"/>, <see cref="y_"/>, <see cref="f_"/>, à <see cref="fitLength_"/>.\n
 	/// - Redimensionne <see cref="df_"/> à \f$ \text{fit}_{Length} \times p_{Size}\f$.\n
 	/// - Ne modifie pas <see cref="pSize_"/> (dépend du <see cref="fit_mode"/>). Appeler <c><see cref="SetMode"/>(...)</c> pour changer <see cref="pSize_"/>.\n
 	/// - Complexité : \f$\mathcal{O}\!\left(\text{fit}_{Length} \times p_{Size}\right)\f$.
 	/// </remarks>
-	void SetFitLength(const ComputesParams& p);
+	void SetFitLength(size_t fitLength);
 
 	/// <summary>Indique si un scintillement a été détecté.</summary>
 	/// <returns><c>True</c> si un scintillement a été détecté; sinon, <c>false</c>.</returns>

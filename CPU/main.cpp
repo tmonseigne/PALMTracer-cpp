@@ -213,26 +213,26 @@ PT_API uint64_t PT_CALL BlinkingReconnection(const double* input, double* output
 /// <param name="isInd">Si vrai, écrit les coefficients de diffusion instantanée dans <paramref name="outputInd" />.</param>
 /// <param name="is3D">Indique si les trajectoires sont 3D (<c>true</c>) ou 2D (<c>false</c>), ce qui affecte le calcul des métriques.</param>
 /// <param name="pixelSize">Taille d'un pixel en unités physiques (par exemple µm/pixel).</param>
-/// <param name="exposureTime">Temps d'exposition (ou intervalle temporel entre frames), en secondes.</param>
-/// <param name="fitMode">Mode de fit à appliquer :
+/// <param name="timeStep">Pas de temps entre deux plans consécutifs, en secondes.</param>
+/// <param name="fitMode">Modèle à transmettre dans le tableau de sortie :
 /// <list type="bullet">
-/// <item><description><c>0</c> : calcule le modèle linéaire et ignore le tampon de sortie des fits,</description></item>
+/// <item><description><c>0</c> : ignore le tampon de sortie des fits,</description></item>
 /// <item><description><c>1</c> : fit linéaire,</description></item>
 /// <item><description><c>2</c> : fit de type puissance,</description></item>
 /// <item><description><c>3</c> : fit exponentiel.</description></item>
 /// </list></param>
-/// <param name="fitParams">Tableau de paramètres pour le fit. L'élément <c>fitParams[0]</c> doit contenir la longueur du fit (<c>fitLength</c>, nombre de
-/// points utilisés pour le fit).
+/// <param name="fitParams">Tableau de paramètres pour le fit. L'élément <c>fitParams[0]</c> doit contenir la longueur du fit (<c>fitLength</c>, nombre
+/// d’écarts de plans utilisés pour le linéaire initial et pour chaque ajustement local d’Instant D).
 /// Les autres éléments peuvent être utilisés par des variantes futures.</param>
 /// <returns>Toujours <c>true</c> si l'exécution s'est terminée sans exception. En cas d'erreur interne, une exception C++ peut être levée et doit être gérée
 /// côté appelant .NET/Python.</returns>
 PT_API bool PT_CALL TrackAnalysis(const double* input, double* outputMSD, double* outputInd, double* outputFit, const uint64_t nRow,
                                   const bool isMSD, const bool isInd, const bool is3D,
-                                  const double pixelSize, const double exposureTime, const uint64_t fitMode, const double* fitParams)
+                                  const double pixelSize, const double timeStep, const uint64_t fitMode, const double* fitParams)
 {
 	std::call_once(omp_init_flag, InitOpenMP);
 	return palm_tracer::cpu::AnalyzeTracks(input, outputMSD, outputInd, outputFit, nRow,
-	                                       isMSD, isInd, is3D, pixelSize, exposureTime, fitMode, fitParams);
+	                                       isMSD, isInd, is3D, pixelSize, timeStep, fitMode, fitParams);
 }
 
 
