@@ -9,9 +9,9 @@
 #include <ranges>
 #include <vector>
 
-#include "localization/FrameProcessor.hpp"
 #include "fit/GaussianFit.hpp"
 #include "fit/SplineFit.hpp"
+#include "localization/FrameProcessor.hpp"
 
 namespace palm_tracer {
 namespace col = localization_columns;

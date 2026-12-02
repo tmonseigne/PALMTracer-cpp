@@ -76,8 +76,8 @@
     <ClInclude Include="..\lib\tracking\ComputesParams.hpp" />
     <ClInclude Include="..\lib\tracking\Point.hpp" />
     <ClInclude Include="..\lib\tracking\Reconnection.hpp" />
-    <ClInclude Include="..\lib\tracking\Analysis.hpp" />
-    <ClInclude Include="..\CPU\TrackAnalysis.hpp" />
+    <ClInclude Include="..\lib\tracking\TrackAnalysis.hpp" />
+    <ClInclude Include="..\CPU\TrackAnalysisAdapter.hpp" />
     <ClInclude Include="..\lib\tracking\Tracks.hpp" />
     <ClInclude Include="..\lib\tracking\Fit.hpp" />
     <ClInclude Include="ResourceMonitoring.hpp" />
@@ -101,8 +101,8 @@
     <ClCompile Include="..\lib\signal_processing\PSF.cpp" />
     <ClCompile Include="..\lib\signal_processing\Spline.cpp" />
     <ClCompile Include="..\lib\tracking\Reconnection.cpp" />
-    <ClCompile Include="..\lib\tracking\Analysis.cpp" />
-    <ClCompile Include="..\CPU\TrackAnalysis.cpp" />
+    <ClCompile Include="..\lib\tracking\TrackAnalysis.cpp" />
+    <ClCompile Include="..\CPU\TrackAnalysisAdapter.cpp" />
     <ClCompile Include="..\lib\tracking\Tracks.cpp" />
     <ClCompile Include="..\lib\tracking\Fit.cpp" />
     <ClCompile Include="main.cpp" />

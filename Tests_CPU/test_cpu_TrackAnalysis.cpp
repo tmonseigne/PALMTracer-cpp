@@ -1,5 +1,5 @@
 #include "TestUtils.hpp"
-#include "../CPU/TrackAnalysis.hpp"
+#include "../CPU/TrackAnalysisAdapter.hpp"
 
 #include <array>
 #include <span>
@@ -7,7 +7,7 @@
 
 namespace palm_tracer::cpu {
 namespace {
-constexpr double Guard = -12345.0; ///< Valeur protégeant les bornes des sorties.
+constexpr double GUARD = -12345.0; ///< Valeur protégeant les bornes des sorties.
 
 /// <summary>Décode les lignes irrégulières dans les limites du tampon fourni.</summary>
 Table Decode(const std::span<const double> buffer)
@@ -49,7 +49,8 @@ TEST_P(AnalysisSelectionTests, SelectsOutputsAndPreservesAnalyticalValues)
 		11, 5, 7, 4, 0, 0, 1, 1,
 	};
 	constexpr std::array Params{4.0};
-	std::vector<double> msd(13, Guard), instant(6, Guard);
+	std::vector<double> msd(13, GUARD);
+	std::vector<double> instant(6, GUARD);
 	ASSERT_TRUE(AnalyzeTracks(Input.data(), MSD ? msd.data() + 1 : nullptr, Instant ? instant.data() + 1 : nullptr,
 		nullptr, 7, MSD, Instant, false, 1.0, 1.0, 0, Params.data()));
 	if (MSD) { ExpectTableNear(Decode(std::span(msd).subspan(1, 11)), {{7, -1, 4}, {11, 1, 4, 9, 16}}, 1e-12); }
@@ -57,10 +58,10 @@ TEST_P(AnalysisSelectionTests, SelectsOutputsAndPreservesAnalyticalValues)
 		// La régression des MSD 1, 4, 9, 16 sur les lags 1 à 4 a une pente de 5 ; D = 5 / (4 × 1).
 		ExpectTableNear(Decode(std::span(instant).subspan(1, 4)), {{11, 1.25}}, 1e-5);
 	}
-	EXPECT_DOUBLE_EQ(msd.front(), Guard);
-	EXPECT_DOUBLE_EQ(msd.back(), Guard);
-	EXPECT_DOUBLE_EQ(instant.front(), Guard);
-	EXPECT_DOUBLE_EQ(instant.back(), Guard);
+	EXPECT_DOUBLE_EQ(msd.front(), GUARD);
+	EXPECT_DOUBLE_EQ(msd.back(), GUARD);
+	EXPECT_DOUBLE_EQ(instant.front(), GUARD);
+	EXPECT_DOUBLE_EQ(instant.back(), GUARD);
 }
 
 INSTANTIATE_TEST_SUITE_P(, AnalysisSelectionTests, testing::Combine(testing::Bool(), testing::Bool()),
@@ -79,13 +80,13 @@ TEST_P(AnalysisFitModeTests, MatchesExistingFitReference)
 	const auto Expected  = LoadCsv(InputPath / "ref" / ("tracking2-Fit-" + std::to_string(Reference) + ".csv"));
 	size_t capacity      = 1;
 	for (const auto& Row : Expected) { capacity += Row.size() + 1; }
-	std::vector<double> output(capacity + 2, Guard);
+	std::vector<double> output(capacity + 2, GUARD);
 	constexpr std::array Params{4.0};
 	ASSERT_TRUE(AnalyzeTracks(Values.data(), nullptr, nullptr, output.data() + 1, input.size(),
 		false, false, false, 1.0, 1.0, Mode, Params.data()));
 	ExpectTableNear(Decode(std::span(output).subspan(1, capacity)), Expected, 1e-5, 1e-3);
-	EXPECT_DOUBLE_EQ(output.front(), Guard);
-	EXPECT_DOUBLE_EQ(output.back(), Guard);
+	EXPECT_DOUBLE_EQ(output.front(), GUARD);
+	EXPECT_DOUBLE_EQ(output.back(), GUARD);
 }
 
 INSTANTIATE_TEST_SUITE_P(, AnalysisFitModeTests, testing::Values(uint64_t{1}, uint64_t{2}, uint64_t{3}, uint64_t{99}),
@@ -101,14 +102,16 @@ INSTANTIATE_TEST_SUITE_P(, AnalysisFitModeTests, testing::Values(uint64_t{1}, ui
 /// <summary>Une entrée vide écrit uniquement les sentinelles des trois sorties activées.</summary>
 TEST(TrackAnalysisAdapterTests, WritesEmptySentinels)
 {
-	std::array msd{Guard, Guard, Guard}, instant{Guard, Guard, Guard}, fit{Guard, Guard, Guard};
+	std::array msd{GUARD, GUARD, GUARD};
+	std::array instant{GUARD, GUARD, GUARD};
+	std::array fit{GUARD, GUARD, GUARD};
 	constexpr std::array Params{4.0};
 	ASSERT_TRUE(AnalyzeTracks(nullptr, msd.data() + 1, instant.data() + 1, fit.data() + 1, 0,
 		true, true, true, 1.0, 1.0, 3, Params.data()));
 	for (const auto& Output : {msd, instant, fit}) {
-		EXPECT_DOUBLE_EQ(Output.front(), Guard);
+		EXPECT_DOUBLE_EQ(Output.front(), GUARD);
 		EXPECT_DOUBLE_EQ(Output[1], -1.0);
-		EXPECT_DOUBLE_EQ(Output.back(), Guard);
+		EXPECT_DOUBLE_EQ(Output.back(), GUARD);
 	}
 }
 } // namespace palm_tracer::cpu

@@ -45,10 +45,10 @@
     <ClCompile Include="..\lib\tracking\Reconnection.cpp">
       <Filter>Tracking</Filter>
     </ClCompile>
-    <ClCompile Include="..\lib\tracking\Analysis.cpp">
+    <ClCompile Include="..\lib\tracking\TrackAnalysis.cpp">
       <Filter>Tracking</Filter>
     </ClCompile>
-    <ClCompile Include="TrackAnalysis.cpp" />
+    <ClCompile Include="TrackAnalysisAdapter.cpp" />
     <ClCompile Include="..\lib\tracking\Tracks.cpp">
       <Filter>Tracking</Filter>
     </ClCompile>
@@ -112,10 +112,10 @@
     <ClInclude Include="..\lib\tracking\Reconnection.hpp">
       <Filter>Tracking</Filter>
     </ClInclude>
-    <ClInclude Include="..\lib\tracking\Analysis.hpp">
+    <ClInclude Include="..\lib\tracking\TrackAnalysis.hpp">
       <Filter>Tracking</Filter>
     </ClInclude>
-    <ClInclude Include="TrackAnalysis.hpp" />
+    <ClInclude Include="TrackAnalysisAdapter.hpp" />
     <ClInclude Include="..\lib\tracking\Tracks.hpp">
       <Filter>Tracking</Filter>
     </ClInclude>

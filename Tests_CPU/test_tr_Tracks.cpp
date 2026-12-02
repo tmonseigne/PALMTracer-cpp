@@ -1,7 +1,7 @@
 #include "Constants.hpp"
 #include "TestUtils.hpp"
-#include "tracking/Analysis.hpp"
 #include "tracking/Reconnection.hpp"
+#include "tracking/TrackAnalysis.hpp"
 #include "tracking/Tracks.hpp"
 
 #include <array>
@@ -12,18 +12,25 @@
 
 namespace palm_tracer::tracking {
 namespace {
-/// <summary>Colonnes du format de suivi commun aux deux langages.</summary>
-const std::vector<size_t> TrackColumns{0, 1, 2, 3, 4, 5, 6, 7};
+/// <summary>Aplatit les huit colonnes du format de suivi commun aux deux langages.</summary>
+std::vector<double> FlattenTrackRows(const Table& table) { return Flatten(table, {0, 1, 2, 3, 4, 5, 6, 7}); }
 
 /// <summary>Charge les trajectoires et annule Z pour les calculs 2D.</summary>
 Tracks LoadTracksData(const bool is3D)
 {
 	auto table = LoadCsv(InputPath / "tracking2.csv");
 	if (!is3D) { for (auto& row : table) { row[5] = 0; } }
-	const auto Input = Flatten(table, TrackColumns);
+	const auto Input = FlattenTrackRows(table);
 	Tracks result;
 	result.LoadTracks(Input.data(), table.size(), 1.0);
 	return result;
+}
+
+/// <summary>Compare les mesures internes au CSV, dont la première colonne contient l'identifiant écrit par la DLL.</summary>
+void ExpectAnalysisNear(const Table& actual, Table expected, const double absolute = 1e-5, const double relative = 0.0)
+{
+	for (auto& row : expected) { if (!row.empty()) { row.erase(row.begin()); } }
+	ExpectTableNear(actual, expected, absolute, relative);
 }
 
 /// <summary>Expose les éléments nécessaires aux vérifications ciblées, sans étendre l'API de production.</summary>
@@ -143,7 +150,7 @@ TEST(TracksTests, ReusesCandidateBufferAcrossTransitions)
 	candidates.emplace_back(INVALID_INDEX, INVALID_INDEX, -1);
 	TracksAccess::getCandidates(Points, Planes[0], Planes[1], 1, candidates);
 	ASSERT_EQ(candidates.size(), 4);
-	const Candidate* Storage = candidates.data();
+	const Candidate* const Storage = candidates.data();
 	EXPECT_EQ(candidates.capacity(), Capacity);
 
 	// Une transition sans voisin efface les quatre anciens candidats sans libérer la capacité.
@@ -260,7 +267,8 @@ TEST_P(TrackingTests, Links)
 	std::vector<uint64_t> output((2 * localizations.size()) + 1, UINT64_MAX);
 	ASSERT_EQ(Tracks::Tracking(Input.data(), output.data(), localizations.size(), 5), 2 * localizations.size());
 	EXPECT_EQ(output.back(), UINT64_MAX);
-	std::map<uint64_t, uint64_t> expected, actual;
+	std::map<uint64_t, uint64_t> expected;
+	std::map<uint64_t, uint64_t> actual;
 	for (const auto& Row : Expected) { ASSERT_TRUE(expected.emplace(static_cast<uint64_t>(Row[2]), static_cast<uint64_t>(Row[0])).second); }
 	for (size_t i = 0; i < 2 * localizations.size(); i += 2) { ASSERT_TRUE(actual.emplace(output[i], output[i + 1]).second); }
 	EXPECT_EQ(actual, expected);
@@ -367,7 +375,7 @@ INSTANTIATE_TEST_SUITE_P(Priorities, BlinkingPriorityTests, testing::Combine(tes
 TEST_P(BlinkingTests, Reconnection)
 {
 	const auto Initial  = LoadCsv(InputPath / "tracking.csv");
-	const auto Input    = Flatten(Initial, TrackColumns);
+	const auto Input    = FlattenTrackRows(Initial);
 	const auto Expected = LoadCsv(InputPath / "ref" / ("tracking-blinking-" + std::to_string(GetParam()) + ".csv"));
 	Tracks tracks;
 	tracks.LoadTracks(Input.data(), Initial.size(), 1);
@@ -422,16 +430,16 @@ TEST(TracksTests, MSDWithGaps)
 	};
 	Tracks tracks;
 	tracks.LoadTracks(InitialTracks.data(), 10, 1);
-	const auto Res = analysis::ComputeAllMSD(tracks.GetTracks());
-	ExpectTableNear(Res, Ref);
+	const auto Results = analysis::TrackAnalysis(ComputesParams{}).Compute(tracks.GetTracks());
+	ExpectAnalysisNear(Results.msd, Ref);
 }
 
 /// <summary>Compare tous les lags MSD aux références 2D et 3D.</summary>
 TEST_P(TrackAnalysisTests, MSD)
 {
 	const auto Tracks  = LoadTracksData(GetParam());
-	ExpectTableNear(analysis::ComputeAllMSD(Tracks.GetTracks()),
-	                LoadCsv(InputPath / "ref" / (GetParam() ? "tracking2-MSD-True.csv" : "tracking2-MSD-False.csv")));
+	const auto Results = analysis::TrackAnalysis(ComputesParams{}).Compute(Tracks.GetTracks());
+	ExpectAnalysisNear(Results.msd, LoadCsv(InputPath / "ref" / (GetParam() ? "tracking2-MSD-True.csv" : "tracking2-MSD-False.csv")));
 }
 
 /// <summary>Compare le modèle linéaire et les métriques initiales aux références 2D et 3D.</summary>
@@ -439,9 +447,9 @@ TEST_P(TrackAnalysisTests, Fit)
 {
 	const auto Tracks = LoadTracksData(GetParam());
 	const ComputesParams Params{.mode = fit_mode::linear, .fitLength = 4, .is3D = GetParam(), .pixelSize = 1, .exposureTime = 1};
-	ExpectTableNear(analysis::ComputeAllFitMetrics(Tracks.GetTracks(), Params),
-	                LoadCsv(InputPath / "ref" / (GetParam() ? "tracking2-Fit-True.csv" : "tracking2-Fit-False.csv")), 1e-5,
-	                1e-5);
+	const auto Results = analysis::TrackAnalysis(Params).Compute(Tracks.GetTracks());
+	ExpectAnalysisNear(Results.fit, LoadCsv(InputPath / "ref" / (GetParam() ? "tracking2-Fit-True.csv" : "tracking2-Fit-False.csv")),
+	                   1e-5, 1e-5);
 }
 
 INSTANTIATE_TEST_SUITE_P(, TrackAnalysisTests, testing::Bool(),
@@ -454,7 +462,8 @@ TEST(TracksTests, InstantDiffusion)
 	constexpr ComputesParams Params{.mode = fit_mode::linear, .fitLength = 4, .is3D = true, .pixelSize = 1, .exposureTime = 1};
 	auto expected = LoadCsv(InputPath / "ref/tracking2-InstantD-True.csv");
 	for (auto& row : expected) { for (size_t i = 1; i < row.size(); ++i) { row[i] = std::pow(10.0, row[i]); } }
-	ExpectTableNear(analysis::ComputeAllInstantDiffusion(Tracks.GetTracks(), Params), expected, 1e-5);
+	const auto Results = analysis::TrackAnalysis(Params).Compute(Tracks.GetTracks());
+	ExpectAnalysisNear(Results.instantDiffusion, expected);
 }
 
 /// <summary>Compare les modèles de puissance et exponentiel sur une trajectoire 2D commune.</summary>
@@ -463,8 +472,8 @@ TEST_P(TrackFitTests, Fit)
 	constexpr std::array Modes{fit_mode::linear, fit_mode::power, fit_mode::exponential};
 	const auto Tracks = LoadTracksData(false);
 	const ComputesParams Params{.mode = Modes[GetParam()], .fitLength = 4, .is3D = false, .pixelSize = 1, .exposureTime = 1};
-	ExpectTableNear(analysis::ComputeAllFitMetrics(Tracks.GetTracks(), Params),
-	                LoadCsv(InputPath / "ref" / ("tracking2-Fit-" + std::to_string(GetParam() + 1) + ".csv")), 1e-5, 1e-3);
+	const auto Results = analysis::TrackAnalysis(Params).Compute(Tracks.GetTracks());
+	ExpectAnalysisNear(Results.fit, LoadCsv(InputPath / "ref" / ("tracking2-Fit-" + std::to_string(GetParam() + 1) + ".csv")), 1e-5, 1e-3);
 }
 
 INSTANTIATE_TEST_SUITE_P(, TrackFitTests, testing::Range(size_t{1}, size_t{3}),
@@ -478,9 +487,10 @@ TEST(TracksTests, AnalysisEmptyState)
 {
 	const Tracks Tracks;
 	constexpr ComputesParams Params{.fitLength = 4};
-	EXPECT_TRUE(analysis::ComputeAllMSD(Tracks.GetTracks()).empty());
-	EXPECT_TRUE(analysis::ComputeAllInstantDiffusion(Tracks.GetTracks(), Params).empty());
-	EXPECT_TRUE(analysis::ComputeAllFitMetrics(Tracks.GetTracks(), Params).empty());
+	const auto Results = analysis::TrackAnalysis(Params).Compute(Tracks.GetTracks());
+	EXPECT_TRUE(Results.msd.empty());
+	EXPECT_TRUE(Results.instantDiffusion.empty());
+	EXPECT_TRUE(Results.fit.empty());
 }
 #pragma endregion Analyses
 } // namespace palm_tracer::tracking
