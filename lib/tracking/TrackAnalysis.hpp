@@ -8,9 +8,10 @@
 ///-------------------------------------------------------------------------------------------------
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <optional>
 #include <vector>
-#include "ComputesParams.hpp"
 #include "TrackingPoint.hpp"
 
 namespace palm_tracer::tracking::analysis {
@@ -18,28 +19,42 @@ namespace palm_tracer::tracking::analysis {
 /// <remarks>
 /// Le MSD global est calculé une fois, puis utilisé pour l'export et pour les ajustements sur toute la trajectoire.
 /// La diffusion locale utilise les MSD recalculés à l'intérieur de chaque fenêtre de détections.
-/// Les trois tableaux sont calculés systématiquement. L'adaptateur DLL détermine ensuite lesquels transmettre et ajoute les identifiants.
+/// Le tableau des ajustements réunit les résultats initiaux et ceux des trois modèles globaux.
 /// </remarks>
 class TrackAnalysis {
 public:
-	/// <summary>Tableaux d'analyse dans l'ordre des trajectoires d'entrée. Les lignes contiennent uniquement les valeurs calculées.</summary>
+	/// <summary>Métriques sur une trajectoire. Les modèles absents n'ont pas fourni de résultat exportable.</summary>
+	struct FitResults {
+		double length    = 0.0;                           ///< Étendue en plans, extrémités incluses.
+		double intensity = 0.0;                           ///< Intensité totale des détections.
+		std::optional<std::array<double, 3>> initial;     ///< Diffusion initiale, MSD prédit à zéro, score.
+		std::optional<std::array<double, 3>> linear;      ///< Diffusion globale, MSD prédit à zéro, score.
+		std::optional<std::array<double, 4>> power;       ///< Exposant, coefficient K, score, vitesse nette.
+		std::optional<std::array<double, 5>> exponential; ///< Plateau, tau historique, valeur à k0, score, rayon historique.
+	};
+
+	/// <summary>Tableaux dans l'ordre des trajectoires d'entrée. Les lignes contiennent uniquement les valeurs calculées.</summary>
 	struct Results {
 		std::vector<std::vector<double>> msd;              ///< MSD par écart de plans.
 		std::vector<std::vector<double>> instantDiffusion; ///< Diffusion locale par fenêtre.
-		std::vector<std::vector<double>> fit;              ///< Métriques du modèle sélectionné.
+		std::vector<FitResults> fits;                      ///< Métriques initiales et globales par trajectoire.
 	};
 
-	/// <summary>Prépare les paramètres communs aux calculs d'une analyse.</summary>
-	/// <param name="params">Dimension, calibrage temporel, longueur et mode d'ajustement.</param>
-	explicit TrackAnalysis(const ComputesParams& params) : params_(params) { }
+	/// <summary>Prépare les paramètres communs à toute l'analyse.</summary>
+	/// <param name="fitLength">Nombre d'écarts pour le linéaire initial et l'Instant D.</param>
+	/// <param name="is3D">Utilise le facteur de diffusion en trois dimensions lorsque vrai.</param>
+	/// <param name="timeStep">Temps entre deux plans consécutifs, en secondes.</param>
+	explicit TrackAnalysis(size_t fitLength = 0, bool is3D = false, double timeStep = 0.05) : fitLength_(fitLength), is3D_(is3D), timeStep_(timeStep) { }
 
 	/// <summary>Calcule les trois tableaux en parallèle par trajectoire.</summary>
-	/// <param name="tracks">Trajectoires à analyser, avec des détections triées par plan.</param>
-	/// <returns>Une ligne par trajectoire dans chaque tableau. La ligne est vide si le calcul correspondant ne fournit aucun résultat.</returns>
+	/// <param name="tracks">Trajectoires avec détections triées par plan et coordonnées déjà calibrées. En 2D, Z vaut zéro.</param>
+	/// <returns>Une ligne par trajectoire et par tableau. Les fenêtres non ajustables et les écarts sans paire valent <c>-1</c>.</returns>
 	[[nodiscard]] Results Compute(const std::vector<Track>& tracks) const;
 
 private:
-	ComputesParams params_; ///< Paramètres partagés par les analyses.
+	size_t fitLength_; ///< Nombre d'écarts des ajustements linéaires initial et locaux.
+	bool is3D_;        ///< Dimension utilisée dans la conversion de pente en diffusion.
+	double timeStep_;  ///< Pas de temps entre deux plans consécutifs, en secondes.
 
 	/// <summary>Calcule le déplacement quadratique moyen (MSD) pour chaque écart possible entre deux plans.
 	/// Pour deux détections \f$i\f$ et \f$j\f$, \f$p_i\f$ et \f$p_j\f$ sont leurs numéros de plan et \f$\mathbf r_i\f$ et \f$\mathbf r_j\f$ leurs positions.
@@ -80,32 +95,17 @@ private:
 	/// </remarks>
 	void computeInstantDiffusion(const Track& track, std::vector<double>& result) const;
 
-	/// <summary>Calcule le linéaire initial et le modèle global sélectionné à partir du MSD de toute la trajectoire.
-	/// Le linéaire initial utilise les écarts de 1 à <c>fitLength</c> plans. Le modèle global utilise tous les écarts disponibles.
+	/// <summary>Calcule les métriques du fit linéaire initial et des trois modèles globaux sur le même MSD.
+	/// Le linéaire initial utilise les écarts de 1 à <c>fitLength_</c> plans. Les ajustements globaux utilisent tous les écarts avec au moins une paire.
 	/// </summary>
 	/// <param name="track">Trajectoire non vide à analyser.</param>
 	/// <param name="msd">MSD global, indexé par écart en plans.</param>
-	/// <param name="result">Ligne de métriques, laissée vide si l’ajustement initial ou global échoue.</param>
+	/// <param name="result">Métriques et valeurs ajustées. Seuls les ajustements qui aboutissent ont un résultat.</param>
 	/// <remarks>
-	/// Les deux ajustements utilisent l'écart \f$k\f$ entre plans comme abscisse. Les modèles globaux sont la droite \f$ak+b\f$,
-	/// la loi de puissance \f$Kk^\alpha+b\f$ et l'exponentielle \f$a+(b-a)\exp[-(k-k_0)/\tau_k]\f$.
-	/// L'ajusteur minimise la somme des résidus au carré. Le score exporté est le carré de la corrélation de Pearson
-	/// entre le MSD observé et le MSD prédit sur les écarts utilisés.
-	/// Dans les deux calculs linéaires, le coefficient de diffusion exporté est \f$a/(2d\,\Delta t)\f$, avec le plancher historique.
+	/// Les modèles globaux sont la droite \f$ak+b\f$, la loi de puissance \f$Kk^\alpha+b\f$ et l'exponentielle \f$a+(b-a)\exp[-(k-k_0)/\tau_k]\f$.
+	/// L'ajusteur minimise la somme des résidus au carré. Le score est le carré de la corrélation de Pearson entre le MSD observé et le MSD prédit.
+	/// Pour chaque droite, le coefficient de diffusion est \f$a/(2d\,\Delta t)\f$ avec le plancher historique.
 	/// </remarks>
-	void computeFitMetrics(const Track& track, const std::vector<double>& msd, std::vector<double>& result) const;
-
-	/// <summary>Retourne le nombre d'éléments dans le tableau final attendu pour le <see cref="fit_mode"/> courant.</summary>
-	/// <returns>
-	/// \f[
-	/// \begin{cases}
-	/// 8 & \text{pour } \mathtt{fit\_mode::linear} \quad & ([L, I, D_a, D_b, D_{err}, a, b, err])\\[2pt]
-	/// 9 & \text{pour } \mathtt{fit\_mode::power} \quad & ([L, I, D_a, D_b, D_{err}, α, a, err, \mu(\text{dist})])\\[2pt]
-	/// 10 & \text{pour } \mathtt{fit\_mode::exponential} \quad & ([L, I, D_a, D_b, D_{err}, a, \tau, b, err, \sqrt{\frac{3}{4}\times(b+a)}])
-	/// \end{cases}
-	/// \f]
-	/// </returns>
-	/// <remarks>En cas de <paramref name="mode"/> non reconnu, retourne <c>0</c> (à éviter en pratique).</remarks>
-	static size_t getFitResultSize(fit_mode mode);
+	void computeFitMetrics(const Track& track, const std::vector<double>& msd, FitResults& result) const;
 };
 } // namespace palm_tracer::tracking::analysis

@@ -125,9 +125,6 @@
     <ClInclude Include="..\lib\tracking\Fit.hpp">
       <Filter>Tracking</Filter>
     </ClInclude>
-    <ClInclude Include="..\lib\tracking\ComputesParams.hpp">
-      <Filter>Tracking</Filter>
-    </ClInclude>
     <ClInclude Include="..\lib\fit\AstigFit.hpp">
       <Filter>Fit</Filter>
     </ClInclude>
