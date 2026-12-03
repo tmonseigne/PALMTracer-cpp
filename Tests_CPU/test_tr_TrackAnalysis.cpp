@@ -168,6 +168,66 @@ TEST(TrackAnalysisTests, ExponentialTimeStepAndCircularRadius)
 	EXPECT_GE(Spatial.fits.exponential->back(), 0);
 }
 
+/// <summary>Retire des écarts de plans aux fits globaux sans décompter les seuls MSD valides.</summary>
+TEST(TrackAnalysisTests, ExcludesLargestLagsOnlyFromGlobalFits)
+{
+	constexpr std::array<size_t, 7> Planes{1, 2, 3, 4, 5, 6, 20};
+	Track track;
+	for (const size_t Plane : Planes) {
+		const Vec3D Position{.x = static_cast<double>(Plane - 1), .y = 0, .z = 0};
+		track.points.emplace_back(Plane, Plane, Position, Position, 1, 1);
+	}
+
+	const auto Full    = analysis::TrackAnalysis(4, false, 1).Compute(track);
+	const auto Trimmed = analysis::TrackAnalysis(4, false, 1, 8).Compute(track);
+	ASSERT_EQ(Trimmed.msd.size(), 19);
+	EXPECT_EQ(Trimmed.msd, Full.msd);
+	EXPECT_EQ(Trimmed.instantDiffusion, Full.instantDiffusion);
+	ASSERT_TRUE(Full.fits.initial.has_value());
+	EXPECT_EQ(Trimmed.fits.initial, Full.fits.initial);
+	EXPECT_DOUBLE_EQ(Trimmed.msd[10], -1);
+	ASSERT_TRUE(Trimmed.fits.linear.has_value());
+	ASSERT_TRUE(Trimmed.fits.power.has_value());
+	// Après coupure à 11 plans, seuls les écarts 1 à 5 ont des paires.
+	// La droite ajustée à k² sur ces cinq écarts a une pente de 6, soit D = 6 / 4.
+	EXPECT_NEAR((*Trimmed.fits.linear)[0], 1.5, 1e-5);
+	EXPECT_NEAR((*Trimmed.fits.power)[0], 2, 1e-5);
+	EXPECT_NEAR((*Trimmed.fits.power)[1], 1, 1e-5);
+}
+
+/// <summary>Conserve le MSD et les analyses locales si la coupure retire toute la plage globale.</summary>
+TEST(TrackAnalysisTests, LeavesGlobalFitsAbsentWhenAllLagsAreExcluded)
+{
+	const auto Track   = MakePlateauTrack();
+	const auto Full    = analysis::TrackAnalysis(4, false, 1).Compute(Track);
+	const auto Trimmed = analysis::TrackAnalysis(4, false, 1, Track.points.size()).Compute(Track);
+	ASSERT_TRUE(Full.fits.initial.has_value());
+	EXPECT_EQ(Trimmed.msd, Full.msd);
+	EXPECT_EQ(Trimmed.instantDiffusion, Full.instantDiffusion);
+	EXPECT_EQ(Trimmed.fits.initial, Full.fits.initial);
+	EXPECT_FALSE(Trimmed.fits.linear.has_value());
+	EXPECT_FALSE(Trimmed.fits.power.has_value());
+	EXPECT_FALSE(Trimmed.fits.exponential.has_value());
+}
+
+/// <summary>Évalue tau sur la plage effectivement conservée pour l’ajustement exponentiel.</summary>
+TEST(TrackAnalysisTests, RejectsExponentialFitOnTrimmedConfinementTrack)
+{
+	auto rows = LoadCsv(InputPath / "track-analysis-exponential.csv");
+	ASSERT_GE(rows.size(), 100);
+	rows.resize(100); // Première trajectoire, utilisée dans la comparaison avec quatre écarts exclus.
+	const auto Input = FlattenTrackRows(rows);
+	Tracks tracks;
+	tracks.LoadTracks(Input.data(), rows.size(), 1);
+	const auto& Track  = tracks.GetTracks().front();
+	const auto Full    = analysis::TrackAnalysis(4, false, 0.05).Compute(Track);
+	const auto Trimmed = analysis::TrackAnalysis(4, false, 0.05, 4).Compute(Track);
+	ASSERT_TRUE(Full.fits.exponential.has_value());
+	EXPECT_FALSE(Trimmed.fits.exponential.has_value());
+	EXPECT_TRUE(Trimmed.fits.linear.has_value());
+	EXPECT_TRUE(Trimmed.fits.power.has_value());
+}
+
 /// <summary>Signale un tau antérieur au premier MSD valide, même lorsque celui-ci est à deux plans.</summary>
 TEST(TrackAnalysisTests, RejectsExponentialWhenTauPrecedesFirstValidLag)
 {
