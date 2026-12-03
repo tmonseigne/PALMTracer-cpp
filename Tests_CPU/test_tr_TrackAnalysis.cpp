@@ -137,6 +137,40 @@ TEST(TrackAnalysisTests, InstantDiffusion)
 	ExpectAnalysisNear(CollectSeries(Results, &analysis::TrackAnalysis::Result::instantDiffusion), expected);
 }
 
+/// <summary>La vitesse utilise uniquement le déplacement net entre les extrémités de la fenêtre.</summary>
+TEST(TrackAnalysisTests, InstantSpeedUsesNetDisplacement)
+{
+	constexpr std::array Positions{Vec3D{.x = 0, .y = 0, .z = 0}, Vec3D{.x = 3, .y = 0, .z = 0},
+	                               Vec3D{.x = 3, .y = 4, .z = 0}, Vec3D{.x = 0, .y = 4, .z = 0},
+	                               Vec3D{.x = 0, .y = 0, .z = 0}, Vec3D{.x = 3, .y = 4, .z = 0}};
+	Track track;
+	for (size_t i = 0; i < Positions.size(); ++i) {
+		track.points.emplace_back(i + 1, i + 1, Positions[i], Positions[i], 1, 1);
+	}
+
+	const auto Result = analysis::TrackAnalysis(4, false, 0.5).Compute(track);
+	// La première fenêtre revient à son point de départ. La seconde parcourt 4 µm nets en 4 plans, soit 2 s.
+	EXPECT_EQ(Result.instantSpeed, (std::vector<double>{0, 2}));
+}
+
+/// <summary>Les trous gardent leur case et la diffusion peut être calculée sans détection au plan de fin.</summary>
+TEST(TrackAnalysisTests, InstantMetricsUsePlaneWindows)
+{
+	constexpr std::array<size_t, 5> Planes{10, 11, 12, 16, 20};
+	Track track;
+	for (const size_t plane : Planes) {
+		const Vec3D Position{.x = static_cast<double>(plane - 10), .y = 0, .z = 0};
+		track.points.emplace_back(plane, plane, Position, Position, 1, 1);
+	}
+
+	const auto Result = analysis::TrackAnalysis(4, false, 0.5).Compute(track);
+	// Les fenêtres commencent aux plans 10 à 16. Les plans 13, 14 et 15 ne contiennent aucune détection.
+	EXPECT_EQ(Result.instantSpeed, (std::vector<double>{-1, -1, 2, -1, -1, -1, 2}));
+	// De 10 à 14, les MSD des écarts 1 et 2 valent 1 et 4. La pente de 3 donne D = 3 / (4 × 0,5).
+	const Table Actual{Result.instantDiffusion};
+	ExpectTableNear(Actual, {{1.5, -1, -1, -1, -1, -1, -1}}, 1e-5);
+}
+
 /// <summary>Un linéaire initial trop long n'empêche pas les fits globaux sur les écarts disponibles.</summary>
 TEST(TrackAnalysisTests, KeepsGlobalFitsWithoutInitialFit)
 {
@@ -183,6 +217,7 @@ TEST(TrackAnalysisTests, ExcludesLargestLagsOnlyFromGlobalFits)
 	ASSERT_EQ(Trimmed.msd.size(), 19);
 	EXPECT_EQ(Trimmed.msd, Full.msd);
 	EXPECT_EQ(Trimmed.instantDiffusion, Full.instantDiffusion);
+	EXPECT_EQ(Trimmed.instantSpeed, Full.instantSpeed);
 	ASSERT_TRUE(Full.fits.initial.has_value());
 	EXPECT_EQ(Trimmed.fits.initial, Full.fits.initial);
 	EXPECT_DOUBLE_EQ(Trimmed.msd[10], -1);
@@ -204,6 +239,7 @@ TEST(TrackAnalysisTests, LeavesGlobalFitsAbsentWhenAllLagsAreExcluded)
 	ASSERT_TRUE(Full.fits.initial.has_value());
 	EXPECT_EQ(Trimmed.msd, Full.msd);
 	EXPECT_EQ(Trimmed.instantDiffusion, Full.instantDiffusion);
+	EXPECT_EQ(Trimmed.instantSpeed, Full.instantSpeed);
 	EXPECT_EQ(Trimmed.fits.initial, Full.fits.initial);
 	EXPECT_FALSE(Trimmed.fits.linear.has_value());
 	EXPECT_FALSE(Trimmed.fits.power.has_value());

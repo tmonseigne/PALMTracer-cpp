@@ -18,7 +18,7 @@ namespace palm_tracer::tracking::analysis {
 /// <summary>Calcule le MSD global, la diffusion locale et les métriques d'ajustement pour chaque trajectoire.</summary>
 /// <remarks>
 /// Le MSD global est calculé une fois, puis utilisé pour l'export et pour les ajustements sur toute la trajectoire.
-/// La diffusion locale utilise les MSD recalculés à l'intérieur de chaque fenêtre de détections.
+/// La diffusion locale et la vitesse nette utilisent les mêmes fenêtres glissantes définies en plans.
 /// Le tableau des ajustements réunit les résultats initiaux et ceux des trois modèles globaux.
 /// </remarks>
 class TrackAnalysis {
@@ -37,19 +37,20 @@ public:
 	/// <summary>Résultats d'analyse d'une trajectoire.</summary>
 	struct Result {
 		std::vector<double> msd;              ///< MSD par écart de plans.
-		std::vector<double> instantDiffusion; ///< Diffusion locale par fenêtre.
+		std::vector<double> instantDiffusion; ///< Diffusion locale par fenêtre, en µm²/s.
+		std::vector<double> instantSpeed;     ///< Vitesse de déplacement net par fenêtre, en µm/s.
 		FitResults fits;                      ///< Métriques initiales et globales.
 	};
 
 	/// <summary>Prépare les paramètres communs à toute l'analyse.</summary>
-	/// <param name="fitLength">Nombre d'écarts pour le linéaire initial et l'Instant D.</param>
+	/// <param name="fitLength">Nombre d'écarts pour le linéaire initial et écart entre les plans de début et de fin des fenêtres d'Instant D et d'Instant V.</param>
 	/// <param name="is3D">Utilise le facteur de diffusion en trois dimensions lorsque vrai.</param>
 	/// <param name="timeStep">Temps entre deux plans consécutifs, en secondes.</param>
 	/// <param name="lastToExclude">Nombre de grands écarts de plans à retirer des ajustements globaux.</param>
 	explicit TrackAnalysis(size_t fitLength = 0, bool is3D = false, double timeStep = 0.05, size_t lastToExclude = 0)
 		: fitLength_(fitLength), is3D_(is3D), timeStep_(timeStep), lastToExclude_(lastToExclude) { }
 
-	/// <summary>Calcule le MSD, la diffusion instantanée et les ajustements d'une trajectoire.</summary>
+	/// <summary>Calcule le MSD, la diffusion et la vitesse instantanées et les ajustements d'une trajectoire.</summary>
 	/// <param name="track">Trajectoire avec détections triées par plan et coordonnées déjà calibrées. En 2D, Z vaut zéro.</param>
 	/// <returns>Les fenêtres non ajustables et les écarts sans paire valent <c>-1</c>.</returns>
 	[[nodiscard]] Result Compute(const Track& track) const;
@@ -60,9 +61,9 @@ public:
 	[[nodiscard]] std::vector<Result> Compute(const std::vector<Track>& tracks) const;
 
 private:
-	size_t fitLength_; ///< Nombre d'écarts des ajustements linéaires initial et locaux.
-	bool is3D_;        ///< Dimension utilisée dans la conversion de pente en diffusion.
-	double timeStep_;       ///< Pas de temps entre deux plans consécutifs, en secondes.
+	size_t fitLength_;     ///< Nombre d'écarts des ajustements linéaires initial et locaux.
+	bool is3D_;            ///< Dimension utilisée dans la conversion de pente en diffusion.
+	double timeStep_;      ///< Pas de temps entre deux plans consécutifs, en secondes.
 	size_t lastToExclude_; ///< Nombre de grands écarts de plans retirés des ajustements globaux.
 
 	/// <summary>Calcule le déplacement quadratique moyen (MSD) pour chaque écart possible entre deux plans.
@@ -86,23 +87,28 @@ private:
 
 	static constexpr double MINIMUM_INSTANT_DIFFUSION = 1e-5; ///< Plancher historique des coefficients de diffusion exportés (µm²/s).
 
-	/// <summary>Estime le coefficient de diffusion local (Instant D) dans chaque fenêtre glissante de la trajectoire.
-	/// Avec \f$L=\mathrm{fitLength}\f$, la fenêtre contient \f$L+1\f$ détections successives et avance d'une détection à la fois.
-	/// On calcule le MSD des paires internes à la fenêtre et on ajuste une seule droite aux valeurs \f$M_k\f$ des écarts de 1 à \f$L\f$ plans :
+	/// <summary>Estime Instant D et Instant V dans chaque fenêtre glissante de la trajectoire.
+	/// Avec \f$L=\mathrm{fitLength}\f$, la fenêtre va du plan \f$p\f$ au plan \f$p+L\f$ inclus et avance d'un plan à la fois.
+	/// On calcule le MSD des paires internes à la fenêtre et on ajuste une droite aux valeurs \f$M_k\f$ des écarts disponibles \f$k\in K\subseteq\{1,\ldots,L\}\f$ :
 	/// \f[
-	/// \min_{a,b}\sum_{k=1}^{L} \bigl(M_k-(ak+b)\bigr)^2,\qquad D_{\mathrm{local}}=\frac{a}{2d\,\Delta t}.
+	/// \min_{a,b}\sum_{k\in K} \bigl(M_k-(ak+b)\bigr)^2,\qquad D_{\mathrm{local}}=\frac{a}{2d\,\Delta t}.
 	/// \f]
 	/// \f$a\f$ est la pente en µm²/plan et \f$b\f$ la valeur prédite à zéro plan d'écart en µm². Seule la pente intervient dans le calcul de diffusion.
 	/// Le facteur \f$2d\f$ vaut 4 en 2D et 6 en 3D. \f$\Delta t\f$ est le temps entre plans en secondes et \f$D_{\mathrm{local}}\f$ est en µm²/s.
-	/// Avec <c>Fit Length = 4</c>, chaque fenêtre contient cinq détections et fournit une valeur de diffusion à partir de quatre valeurs de MSD.
+	/// Avec <c>Fit Length = 4</c>, une fenêtre couvre cinq plans, avec jusqu'à cinq détections et quatre valeurs de MSD.
+	/// La vitesse nette utilise les positions aux deux extrémités, en µm, et leurs numéros de plans :
+	/// \f[V_p=\frac{\lVert\mathbf r_{p+L}-\mathbf r_p\rVert}{L\,\Delta t}.\f]
+	/// Les plans manquants comptent dans le temps écoulé. Des extrémités confondues donnent une vitesse nulle.
 	/// </summary>
 	/// <param name="track">Trajectoire à analyser, avec Z nul en analyse 2D et toutes les coordonnées dans la même unité.</param>
-	/// <param name="result">Ligne de taille \f$\max(0,N-L)\f$ pour \f$N\f$ détections et \f$L\ge 1\f$. Elle est vide si la longueur de fit est nulle.</param>
+	/// <param name="result">Deux séries de taille \f$\max(0,N-L)\f$ pour \f$N\f$ plans entre les extrémités de la trajectoire, bornes incluses, et \f$L\ge 1\f$. Elles sont vides si la longueur de fit est nulle.</param>
 	/// <remarks>
-	/// Un écart sans paire parmi les \f$L\f$ écarts requis ou un échec de l'ajustement donne <c>-1</c> pour la fenêtre.
-	/// Le coefficient des fenêtres valides est borné inférieurement par <c>MINIMUM_INSTANT_DIFFUSION</c>.
+	/// Sans détection au plan de début, les deux mesures valent <c>-1</c>. Sans détection au plan de fin, Instant V vaut <c>-1</c>.
+	/// Instant D vaut <c>-1</c> si moins de deux écarts ont un MSD disponible ou si le fit échoue.
+	/// Le coefficient de diffusion des fenêtres valides est borné inférieurement par <c>MINIMUM_INSTANT_DIFFUSION</c>.
+	/// Une fenêtre sans fit de diffusion peut fournir une vitesse si ses extrémités et sa durée permettent un calcul fini.
 	/// </remarks>
-	void computeInstantDiffusion(const Track& track, std::vector<double>& result) const;
+	void computeInstantMetrics(const Track& track, Result& result) const;
 
 	/// <summary>Calcule les métriques du fit linéaire initial et des trois modèles globaux sur le même MSD.
 	/// Le linéaire initial utilise les écarts de 1 à <c>fitLength_</c> plans. Les ajustements globaux utilisent les écarts avec au moins une paire après retrait des <c>lastToExclude_</c> plus grands écarts de plans.
