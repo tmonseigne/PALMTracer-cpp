@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <span>
 
 #include "Fit.hpp"
@@ -21,8 +22,7 @@ TrackAnalysis::Result TrackAnalysis::Compute(const Track& track) const
 	Result result;
 	computeMSD(track, 0, track.points.size(), result.msd);
 	if (!track.points.empty()) { computeFitMetrics(track, result.msd, result.fits); }
-	// Chaque fenêtre construit son propre MSD avec les paires internes à la fenêtre.
-	computeInstantDiffusion(track, result.instantDiffusion);
+	computeInstantMetrics(track, result);
 	return result;
 }
 
@@ -70,31 +70,59 @@ void TrackAnalysis::computeMSD(const Track& track, const size_t start, const siz
 }
 
 //-------------------------------------------------------------------------------------------------
-void TrackAnalysis::computeInstantDiffusion(const Track& track, std::vector<double>& result) const
+void TrackAnalysis::computeInstantMetrics(const Track& track, Result& result) const
 {
 	const auto& Points = track.points;
-	if (fitLength_ < 1 || fitLength_ >= Points.size()) { return; }
-	const size_t WindowSize = fitLength_ + 1; // Par exemple, cinq détections pour ajuster les écarts de 1 à 4 plans.
+	if (fitLength_ == 0 || Points.size() < 2) { return; }
+	// Écart entre le premier et le dernier plan. Les trous comptent dans cette durée.
+	const size_t FirstPlane = Points.front().plane_;
+	const size_t PlaneSpan  = Points.back().plane_ - FirstPlane;
+	if (fitLength_ > PlaneSpan) { return; }
+
+	// Chaque plan de départ a une case, même s'il ne contient aucune détection.
+	const size_t WindowCount = PlaneSpan - fitLength_ + 1;
+	result.instantDiffusion.assign(WindowCount, -1.0);
+	result.instantSpeed.assign(WindowCount, -1.0);
+
+	// Fit Length est déjà positif. Le constructeur reçoit le pas de temps sans le valider.
+	const double Elapsed = static_cast<double>(fitLength_) * timeStep_;
+	if (Elapsed <= 0 || !std::isfinite(Elapsed)) { return; }
+
 	// Le MSD d'une diffusion brownienne croît comme 2*d*D*t. La droite utilise k plans, donc t = k*Δt.
 	const double SlopeDivisor = (is3D_ ? 6.0 : 4.0) * timeStep_;
-	const auto WindowCount    = Points.size() - fitLength_; // Nombre de fenêtres complètes.
-	result.assign(WindowCount, -1.0);
+
+	// Recherche dichotomique du premier départ trop tardif. Les détections sont triées par plan.
+	const size_t LastStartPlane = Points.back().plane_ - fitLength_;
+	const auto LastStart        = std::ranges::upper_bound(Points, LastStartPlane, {}, &Point::plane_);
+	const auto StartCount       = static_cast<int>(LastStart - Points.begin());
 
 	#pragma omp parallel for
-	for (int i = 0; i < static_cast<int>(WindowCount); ++i) {
-		Fit fit(fit_mode::linear, fitLength_);
-		std::vector<double> msd;
-		// Seules les paires internes à cette fenêtre alimentent son MSD local.
-		computeMSD(track, i, i + WindowSize, msd);
-		// Une fenêtre avec des trous peut couvrir plus de plans que le nombre d'écarts à ajuster.
-		if (msd.size() > fitLength_) { msd.resize(fitLength_); }
-		if (msd.size() < fitLength_) { continue; }
-		const double Score = fit.Compute(msd);
+	for (int i = 0; i < StartCount; ++i) {
+		const auto& First        = Points[i];
+		const size_t WindowIndex = First.plane_ - FirstPlane;
+		const size_t EndPlane    = First.plane_ + fitLength_;
+		// Cherche la première détection au plan de fin ou après. En cas de trou, elle fixe la borne exclue du MSD local.
+		const auto Last = std::ranges::lower_bound(std::ranges::subrange(Points.begin() + i + 1, Points.end()), EndPlane, {}, &Point::plane_);
 
-		// L'ajustement local exige une valeur de MSD pour chacun des écarts demandés.
-		if ((Score < 0) || fit.HasBlink()) { continue; }
+		// La vitesse nette exige une détection exactement au plan de fin.
+		const bool HasEnd = Last != Points.end() && Last->plane_ == EndPlane;
+		if (HasEnd) {
+			const double Speed = Last->GetDistance(First) / Elapsed;
+			if (std::isfinite(Speed)) { result.instantSpeed[WindowIndex] = Speed; }
+		}
+
+		// Le MSD local utilise uniquement les détections présentes jusqu'au plan de fin inclus.
+		const size_t End = static_cast<size_t>(Last - Points.begin()) + (HasEnd ? 1 : 0);
+		std::vector<double> msd;
+		computeMSD(track, static_cast<size_t>(i), End, msd);
+		if (msd.size() < 2) { continue; }
+
+		// L'ajustement ignore les écarts sans paire et exige au moins deux valeurs de MSD valides.
+		Fit fit(fit_mode::linear, msd.size());
+		const double Score = fit.Compute(msd);
+		if (Score < 0 || !std::isfinite(Score)) { continue; }
 		const double D = fit.GetP()[0] / SlopeDivisor; // Seule la pente a de la droite ak+b donne D.
-		result[i]      = D < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : D;
+		if (std::isfinite(D)) { result.instantDiffusion[WindowIndex] = std::max(MINIMUM_INSTANT_DIFFUSION, D); }
 	}
 }
 
