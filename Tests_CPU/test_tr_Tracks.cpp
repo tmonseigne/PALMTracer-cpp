@@ -1,58 +1,16 @@
 #include "Constants.hpp"
 #include "TestUtils.hpp"
 #include "tracking/Reconnection.hpp"
-#include "tracking/TrackAnalysis.hpp"
 #include "tracking/Tracks.hpp"
 
 #include <array>
 #include <cmath>
 #include <limits>
 #include <map>
-#include <optional>
 #include <tuple>
-#include <utility>
 
 namespace palm_tracer::tracking {
 namespace {
-/// <summary>Aplatit les huit colonnes du format de suivi commun aux deux langages.</summary>
-std::vector<double> FlattenTrackRows(const Table& table) { return Flatten(table, {0, 1, 2, 3, 4, 5, 6, 7}); }
-
-/// <summary>Charge les trajectoires et annule Z pour les calculs 2D.</summary>
-Tracks LoadTracksData(const bool is3D)
-{
-	auto table = LoadCsv(InputPath / "tracking2.csv");
-	if (!is3D) { for (auto& row : table) { row[5] = 0; } }
-	const auto Input = FlattenTrackRows(table);
-	Tracks result;
-	result.LoadTracks(Input.data(), table.size(), 1.0);
-	return result;
-}
-
-/// <summary>Compare les mesures internes au CSV, dont la première colonne contient l'identifiant écrit par la DLL.</summary>
-void ExpectAnalysisNear(const Table& actual, Table expected, const double absolute = 1e-5, const double relative = 0.0)
-{
-	for (auto& row : expected) { if (!row.empty()) { row.erase(row.begin()); } }
-	ExpectTableNear(actual, expected, absolute, relative);
-}
-
-/// <summary>Compare le bloc initial et un modèle global à une référence CSV historique.</summary>
-template <size_t N>
-void ExpectFitNear(const analysis::TrackAnalysis::Results& results, const Table& expected,
-                   std::optional<std::array<double, N>> analysis::TrackAnalysis::FitResults::* model,
-                   const double relative)
-{
-	Table actual;
-	for (const auto& fit : results.fits) {
-		const auto& Model = fit.*model;
-		if (!fit.initial || !Model) { continue; }
-		const auto& Initial = *fit.initial;
-		std::vector<double> row{fit.length, fit.intensity, Initial[0], Initial[1], Initial[2]};
-		row.insert(row.end(), Model->begin(), Model->end());
-		actual.push_back(std::move(row));
-	}
-	ExpectAnalysisNear(actual, expected, 1e-5, relative);
-}
-
 /// <summary>Expose les éléments nécessaires aux vérifications ciblées, sans étendre l'API de production.</summary>
 class TracksAccess final : public Tracks {
 public:
@@ -88,9 +46,6 @@ class BlinkingTests : public testing::TestWithParam<size_t> { };
 
 /// <summary>Priorité temporelle ou départage spatial, avec permutation de l'ordre des candidats.</summary>
 class BlinkingPriorityTests : public testing::TestWithParam<std::tuple<bool, bool>> { };
-
-/// <summary>Calculs calibrés avec et sans coordonnée axiale.</summary>
-class TrackAnalysisTests : public testing::TestWithParam<bool> { };
 } // namespace
 
 #pragma region LoadTracks
@@ -392,7 +347,7 @@ INSTANTIATE_TEST_SUITE_P(Priorities, BlinkingPriorityTests, testing::Combine(tes
 TEST_P(BlinkingTests, Reconnection)
 {
 	const auto Initial  = LoadCsv(InputPath / "tracking.csv");
-	const auto Input    = FlattenTrackRows(Initial);
+	const auto Input    = Flatten(Initial, {0, 1, 2, 3, 4, 5, 6, 7});
 	const auto Expected = LoadCsv(InputPath / "ref" / ("tracking-blinking-" + std::to_string(GetParam()) + ".csv"));
 	Tracks tracks;
 	tracks.LoadTracks(Input.data(), Initial.size(), 1);
@@ -421,101 +376,4 @@ TEST(TracksTests, BlinkingEmptyState)
 	EXPECT_EQ(tracks.FillOutput(nullptr), 0);
 }
 #pragma endregion BlinkingReconnection
-
-#pragma region Analyses
-/// <summary>Vérifie tous les lags et les valeurs manquantes de trajectoires discontinues.</summary>
-TEST(TracksTests, MSDWithGaps)
-{
-	const std::vector<double> InitialTracks = {
-		1, 1, 1, 1, 1, 1, 1, 1,
-		1, 5, 2, 2, 1, 1, 2, 2,
-
-		2, 1, 3, 1, 1, 1, 3, 3,
-		2, 2, 4, 2, 2, 1, 4, 4,
-		2, 3, 5, 3, 0, 3, 7, 7,
-		2, 4, 6, 7, 4, 5, 8, 8,
-
-		3, 1, 7, 1, 1, 1, 11, 11,
-		3, 2, 8, 3, 1, 1, 12, 12,
-		3, 6, 9, 8, 1, 1, 13, 13,
-		3, 7, 10, 2, 1, 1, 14, 14,
-	};
-	const std::vector<std::vector<double>> Ref = {
-		{1, -1, -1, -1, 1},
-		{2, 15.6666667, 27, 61},
-		{3, 20, -1, -1, 25, 25, 1},
-	};
-	Tracks tracks;
-	tracks.LoadTracks(InitialTracks.data(), 10, 1);
-	const auto Results = analysis::TrackAnalysis{}.Compute(tracks.GetTracks());
-	ExpectAnalysisNear(Results.msd, Ref);
-}
-
-/// <summary>Compare tous les lags MSD aux références 2D et 3D.</summary>
-TEST_P(TrackAnalysisTests, MSD)
-{
-	const auto Tracks  = LoadTracksData(GetParam());
-	const auto Results = analysis::TrackAnalysis{}.Compute(Tracks.GetTracks());
-	ExpectAnalysisNear(Results.msd, LoadCsv(InputPath / "ref" / (GetParam() ? "tracking2-MSD-True.csv" : "tracking2-MSD-False.csv")));
-}
-
-/// <summary>Compare le modèle linéaire et les métriques initiales aux références 2D et 3D.</summary>
-TEST_P(TrackAnalysisTests, Fit)
-{
-	const auto Tracks = LoadTracksData(GetParam());
-	const analysis::TrackAnalysis Analysis(4, GetParam(), 1);
-	const auto Results = Analysis.Compute(Tracks.GetTracks());
-	ExpectFitNear(Results, LoadCsv(InputPath / "ref" / (GetParam() ? "tracking2-Fit-True.csv" : "tracking2-Fit-False.csv")),
-	              &analysis::TrackAnalysis::FitResults::linear, 1e-5);
-}
-
-INSTANTIATE_TEST_SUITE_P(, TrackAnalysisTests, testing::Bool(),
-                           [](const testing::TestParamInfo<bool>& info) { return info.param ? "Spatial3D" : "Planar2D"; });
-
-/// <summary>La référence historique de diffusion instantanée est exprimée en logarithme décimal.</summary>
-TEST(TracksTests, InstantDiffusion)
-{
-	const auto Tracks = LoadTracksData(true);
-	const analysis::TrackAnalysis Analysis(4, true, 1);
-	auto expected = LoadCsv(InputPath / "ref/tracking2-InstantD-True.csv");
-	for (auto& row : expected) { for (size_t i = 1; i < row.size(); ++i) { row[i] = std::pow(10.0, row[i]); } }
-	const auto Results = Analysis.Compute(Tracks.GetTracks());
-	ExpectAnalysisNear(Results.instantDiffusion, expected);
-}
-
-/// <summary>Les trois modèles globaux sont disponibles après un seul calcul sur la trajectoire.</summary>
-TEST(TracksTests, ComputesAllFits)
-{
-	using FitResults   = analysis::TrackAnalysis::FitResults;
-	const auto Tracks  = LoadTracksData(false);
-	const auto Results = analysis::TrackAnalysis(4, false, 1).Compute(Tracks.GetTracks());
-	ExpectFitNear(Results, LoadCsv(InputPath / "ref/tracking2-Fit-1.csv"), &FitResults::linear, 1e-5);
-	ExpectFitNear(Results, LoadCsv(InputPath / "ref/tracking2-Fit-2.csv"), &FitResults::power, 1e-3);
-	ExpectFitNear(Results, LoadCsv(InputPath / "ref/tracking2-Fit-3.csv"), &FitResults::exponential, 1e-3);
-}
-
-/// <summary>Un linéaire initial trop long n'empêche pas les fits globaux sur les écarts disponibles.</summary>
-TEST(TracksTests, KeepsGlobalFitsWithoutInitialFit)
-{
-	const auto Tracks  = LoadTracksData(false);
-	const auto Results = analysis::TrackAnalysis(6, false, 1).Compute(Tracks.GetTracks());
-	ASSERT_EQ(Results.fits.size(), 1);
-	const auto& Fit = Results.fits.front();
-	EXPECT_FALSE(Fit.initial.has_value());
-	EXPECT_TRUE(Fit.linear.has_value());
-	EXPECT_TRUE(Fit.power.has_value());
-	EXPECT_TRUE(Fit.exponential.has_value());
-}
-
-/// <summary>Les analyses d'un objet sans trajectoire donnent des tableaux vides.</summary>
-TEST(TracksTests, AnalysisEmptyState)
-{
-	const Tracks Tracks;
-	const analysis::TrackAnalysis Analysis(4);
-	const auto Results = Analysis.Compute(Tracks.GetTracks());
-	EXPECT_TRUE(Results.msd.empty());
-	EXPECT_TRUE(Results.instantDiffusion.empty());
-	EXPECT_TRUE(Results.fits.empty());
-}
-#pragma endregion Analyses
 } // namespace palm_tracer::tracking

@@ -43,7 +43,7 @@ void SendAnalysisTable(const std::vector<palm_tracer::tracking::Track>& tracks, 
 }
 
 /// <summary>Projette un modèle du tableau commun dans le format historique de la DLL.</summary>
-template <size_t N>
+template <bool LegacyQualityBeforeLast = false, size_t N>
 void SendFitTable(const std::vector<palm_tracer::tracking::Track>& tracks, const std::vector<FitResults>& rows,
                   std::optional<std::array<double, N>> FitResults::* model, double* output)
 {
@@ -55,7 +55,10 @@ void SendFitTable(const std::vector<palm_tracer::tracking::Track>& tracks, const
 		if (!Row.initial || !Model) { continue; }
 		const auto& Initial = *Row.initial;
 		const std::array Common{Row.length, Row.intensity, Initial[0], Initial[1], Initial[2]};
-		WriteAnalysisRow(output, tracks[i].id, Common, *Model);
+		auto values = *Model;
+		// Dans le format historique, la qualité précède la vitesse nette ou le rayon.
+		if constexpr (LegacyQualityBeforeLast) { std::iter_swap(values.end() - 2, values.end() - 1); }
+		WriteAnalysisRow(output, tracks[i].id, Common, values);
 	}
 	*output = -1.0;
 }
@@ -78,9 +81,9 @@ bool AnalyzeTracks(const double* input, double* outputMSD, double* outputInd, do
 	if (isInd) { SendAnalysisTable(Tracks, Results.instantDiffusion, outputInd); }
 	switch (fitMode) {
 		case 0: break;
-		case 2: SendFitTable(Tracks, Results.fits, &FitResults::power, outputFit);
+		case 2: SendFitTable<true>(Tracks, Results.fits, &FitResults::power, outputFit);
 			break;
-		case 3: SendFitTable(Tracks, Results.fits, &FitResults::exponential, outputFit);
+		case 3: SendFitTable<true>(Tracks, Results.fits, &FitResults::exponential, outputFit);
 			break;
 		default: SendFitTable(Tracks, Results.fits, &FitResults::linear, outputFit);
 			break;

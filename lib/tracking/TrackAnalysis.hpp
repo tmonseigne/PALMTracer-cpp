@@ -23,14 +23,15 @@ namespace palm_tracer::tracking::analysis {
 /// </remarks>
 class TrackAnalysis {
 public:
-	/// <summary>Métriques sur une trajectoire. Les modèles absents n'ont pas fourni de résultat exportable.</summary>
+	/// <summary>Métriques sur une trajectoire. La qualité est la dernière valeur de chaque ajustement.</summary>
+	/// <remarks>Un modèle absent n'a pas fourni de résultat exportable.</remarks>
 	struct FitResults {
 		double length    = 0.0;                           ///< Étendue en plans, extrémités incluses.
 		double intensity = 0.0;                           ///< Intensité totale des détections.
-		std::optional<std::array<double, 3>> initial;     ///< Diffusion initiale, MSD prédit à zéro, score.
-		std::optional<std::array<double, 3>> linear;      ///< Diffusion globale, MSD prédit à zéro, score.
-		std::optional<std::array<double, 4>> power;       ///< Exposant, coefficient K, score, vitesse nette.
-		std::optional<std::array<double, 5>> exponential; ///< Plateau, tau historique, valeur à k0, score, rayon historique.
+		std::optional<std::array<double, 3>> initial;     ///< Diffusion initiale, MSD prédit à zéro, qualité.
+		std::optional<std::array<double, 3>> linear;      ///< Diffusion globale, MSD prédit à zéro, qualité.
+		std::optional<std::array<double, 4>> power;       ///< Exposant, coefficient K, vitesse nette, qualité.
+		std::optional<std::array<double, 5>> exponential; ///< Plateau, tau en secondes, MSD extrapolé à zéro, rayon 2D et qualité. Les deux derniers valent -1 si tau est hors de la plage des MSD valides.
 	};
 
 	/// <summary>Tableaux dans l'ordre des trajectoires d'entrée. Les lignes contiennent uniquement les valeurs calculées.</summary>
@@ -102,9 +103,10 @@ private:
 	/// <param name="msd">MSD global, indexé par écart en plans.</param>
 	/// <param name="result">Métriques et valeurs ajustées. Seuls les ajustements qui aboutissent ont un résultat.</param>
 	/// <remarks>
-	/// Les modèles globaux sont la droite \f$ak+b\f$, la loi de puissance \f$Kk^\alpha+b\f$ et l'exponentielle \f$a+(b-a)\exp[-(k-k_0)/\tau_k]\f$.
+	/// Les modèles globaux sont la droite \f$ak+b\f$, la loi de puissance \f$Kk^\alpha+b\f$ et l'exponentielle \f$B+(A-B)(1-\exp(-k/\tau_k))\f$.
 	/// L'ajusteur minimise la somme des résidus au carré. Le score est le carré de la corrélation de Pearson entre le MSD observé et le MSD prédit.
 	/// Pour chaque droite, le coefficient de diffusion est \f$a/(2d\,\Delta t)\f$ avec le plancher historique.
+	/// Pour l'exponentielle, \f$A\f$ est le plateau, \f$B\f$ est le MSD extrapolé à zéro et \f$\tau=\tau_k\Delta t\f$ est le temps caractéristique.
 	/// </remarks>
 	void computeFitMetrics(const Track& track, const std::vector<double>& msd, FitResults& result) const;
 };

@@ -79,7 +79,7 @@ double Model(const fit_mode mode, const std::vector<double>& p, const double x)
 	switch (mode) {
 		case fit_mode::linear: return (p[0] * x) + p[1];
 		case fit_mode::power: return (p[1] * std::pow(x, p[0])) + p[2];
-		case fit_mode::exponential: return ((p[3] - p[1]) * std::exp(-(x - p[0]) / p[2])) + p[1];
+		case fit_mode::exponential: return p[2] + (p[0] - p[2]) * (1 - std::exp(-x / p[1]));
 	}
 	return 0;
 }
@@ -90,7 +90,7 @@ std::vector<double> Parameters(const fit_mode mode)
 	switch (mode) {
 		case fit_mode::linear: return {2, 3};
 		case fit_mode::power: return {1.3, 2, 0};
-		case fit_mode::exponential: return {0, 20, 3, 0};
+		case fit_mode::exponential: return {20, 3, 2};
 	}
 	return {};
 }
@@ -103,7 +103,7 @@ class FitReuseTests : public testing::TestWithParam<std::vector<double>> { };
 } // namespace
 
 #pragma region Fit
-/// <summary>Retrouve une série synthétique ; l'exponentielle est vérifiée en prédictions car x0 et b ne sont pas identifiables séparément.</summary>
+/// <summary>Retrouve la courbe et les paramètres d'une série synthétique.</summary>
 TEST_P(FitModelTests, RecoversSyntheticCurve)
 {
 	constexpr size_t FitLength = 12;
@@ -115,7 +115,7 @@ TEST_P(FitModelTests, RecoversSyntheticCurve)
 	const auto Actual = fit.GetP();
 	ASSERT_EQ(Actual.size(), Expected.size());
 	for (size_t i = 0; i < input.size(); ++i) { EXPECT_NEAR(Model(GetParam(), Actual, static_cast<double>(i + 1)), input[i], 0.01) << "Lag " << i + 1; }
-	if (GetParam() != fit_mode::exponential) { for (size_t i = 0; i < Actual.size(); ++i) { EXPECT_NEAR(Actual[i], Expected[i], 0.01); } }
+	for (size_t i = 0; i < Actual.size(); ++i) { EXPECT_NEAR(Actual[i], Expected[i], 0.01); }
 }
 
 /// <summary>Sur données bruitées, le coût obtenu ne dépasse pas celui des paramètres ayant généré la courbe.</summary>
@@ -136,6 +136,29 @@ TEST_P(FitModelTests, MinimizesSquaredResiduals)
 	EXPECT_GE(Score, 0);
 	EXPECT_LE(Score, 1);
 	EXPECT_LE(fit.Error(fit.GetP(), x, input), noiseCost + 1e-6);
+}
+
+/// <summary>Vérifie les paramètres à l'échelle physique malgré deux écarts manquants.</summary>
+TEST(FitTests, RecoversExponentialAtSmallScaleWithMissingLags)
+{
+	const std::vector<double> Expected{0.002, 4.0, 0.0002};
+	std::vector<double> msd(24);
+	for (size_t i = 0; i < msd.size(); ++i) { msd[i] = Model(fit_mode::exponential, Expected, static_cast<double>(i + 1)); }
+	msd[0] = msd[4] = -1;
+	Fit fit(fit_mode::exponential, msd.size());
+	EXPECT_NEAR(fit.Compute(msd), 1.0, 1e-6);
+	const auto Values = fit.GetP();
+	ASSERT_EQ(Values.size(), 3);
+	EXPECT_NEAR(Values[0], Expected[0], 1e-6);
+	EXPECT_NEAR(Values[1], Expected[1], 0.01);
+	EXPECT_NEAR(Values[2], Expected[2], 1e-6);
+}
+
+/// <summary>Le solveur ne retourne pas de tau pour une série constante.</summary>
+TEST(FitTests, RejectsConstantExponentialSeries)
+{
+	Fit fit(fit_mode::exponential, 4);
+	EXPECT_DOUBLE_EQ(fit.Compute({2, 2, 2, 2}), -1);
 }
 
 /// <summary>Le fit linéaire retrouve la solution des moindres carrés, même si les premiers lags suggerent une autre droite.</summary>
@@ -222,7 +245,7 @@ TEST_P(FitModelTests, ModelValues)
 {
 	FitAccess fit(GetParam(), 4);
 	const auto Params = Parameters(GetParam());
-	const std::vector<double> X{0.5, 1.25, 2.5, 4};
+	const std::vector<double> X{0.0, 0.5, 1.25, 2.5, 4};
 	const auto Values = fit.Evaluate(Params, X);
 	ASSERT_EQ(Values.size(), X.size());
 	for (size_t i = 0; i < X.size(); ++i) { EXPECT_NEAR(Values[i], Model(GetParam(), Params, X[i]), 1e-12); }
@@ -235,7 +258,7 @@ TEST_P(FitModelTests, GradientMatchesFiniteDifferences)
 {
 	FitAccess fit(GetParam(), 4);
 	const auto Params = Parameters(GetParam());
-	const std::vector<double> X{0.5, 1.25, 2.5, 4};
+	const std::vector<double> X{0.0, 0.5, 1.25, 2.5, 4};
 	const auto Gradient   = fit.Gradient(Params, X);
 	constexpr double Step = 1e-5;
 	for (size_t j = 0; j < Params.size(); ++j) {

@@ -29,7 +29,7 @@ namespace palm_tracer::tracking {
 enum class fit_mode : uint8_t {
 	linear,     ///< Paramètres \f$ p = [a,\, b] \f$ pour \f$ f(x) = a\,x + b \f$.
 	power,      ///< Paramètres \f$ p = [\alpha,\, a,\, b] \f$ pour \f$ f(x) = a\,x^{\alpha} + b \f$.
-	exponential ///< Paramètres \f$ p = [x_0,\, a,\, \tau,\, b] \f$ pour \f$ f(x) = (b - a)\,\exp\!\big(-(x - x_0)/\tau\big) + a \f$.
+	exponential ///< Paramètres \f$ p = [A,\, \tau,\, B] \f$ avec \f$ f(x) = B+(A-B)(1-\exp(-x/\tau)) \f$ et \f$\tau>0\f$.
 };
 
 /// <summary>
@@ -84,6 +84,7 @@ public:
 	/// Renvoie <c>-1</c> si l'entrée est invalide ou si le coût initial n'est pas fini.</returns>
 	/// <remarks>La SSE pilote l'acceptation des pas et la convergence ; le score n'est calculé qu'a la fin.
 	/// La corrélation au carré ne pénalise pas un décalage ou un changement d'échelle du modèle et ne mesure pas une incertitude physique.
+	/// L'exponentielle exige au moins trois écarts valides et une série non constante. Son seuil de convergence est relatif à l'étendue du MSD.
 	/// Après retrait des lags manquants, restaure la longueur configurée et les buffers pour l'appel suivant,
 	/// y compris si moins de deux lags restent valides. Les paramètres ajustes et <see cref="HasBlink"/> sont conservés.</remarks>
 	double Compute(const std::vector<double>& input);
@@ -117,7 +118,7 @@ protected:
 	/// \begin{cases}
 	/// 2 & \text{pour fit_mode::linear} \quad & (p=[a, b])\\
 	/// 3 & \text{pour fit_mode::power} \quad & (p=[\alpha, a, b])\\
-	/// 4 & \text{pour fit_mode::exponential} \quad & (p=[x_0, a, \tau, b])
+	/// 3 & \text{pour fit_mode::exponential} \quad & (p=[A, \tau, B])
 	/// \end{cases}
 	/// \f]
 	/// </returns>
@@ -155,7 +156,7 @@ protected:
 	/// <remarks>
 	/// - <b>Linear</b> : \f$p=[a, b]\f$\n
 	/// - <b>Power</b> : \f$p=[\alpha, a, b]\f$\n
-	/// - <b>Exponential</b> : \f$p = [x_0, a, \tau, b]\f$
+	/// - <b>Exponential</b> : \f$p = [A, \tau, B]\f$, avec \f$\tau>0\f$ et une origine fixée à zéro.
 	/// </remarks>
 	void initP();
 
@@ -163,13 +164,13 @@ protected:
 	/// <param name="p">Paramètres du modèle :
 	///   - <c>fit_mode::linear</c> : \f$\mathcal{C} = [a, b]\f$ et \f$f(x)=a \times x + b\f$
 	///   - <c>fit_mode::power</c> : \f$\mathcal{C} = [\alpha, a, b]\f$ et \f$f(x)=a \times x^{\alpha} + b\f$
-	///   - <c>fit_mode::exponential</c> : \f$\mathcal{C} = [x_0, a, \tau, b]\f$ et \f$f(x) = (b - a) \times \exp\!\Big(-\frac{x - x_0}{\tau}\Big) + a\f$
+	///   - <c>fit_mode::exponential</c> : \f$p=[A,\tau,B]\f$ et \f$f(x)=B+(A-B)(1-\exp(-x/\tau))\f$
 	/// </param>
 	/// <remarks>
 	/// - La taille de sortie est <c>f_.size() == x_.size()</c>.
 	/// - Si <c>coeffs</c> ne contient pas assez d'éléments pour le mode choisi, la fonction n'écrit rien et retourne immédiatement.
 	/// - <b>Power</b> : pour \f$x<0\f$ et un exposant non entier, <c>std::pow</c> peut retourner <c>NaN</c> (comportement identique à C++ standard).
-	/// - <b>Exponential</b> : si \f$\tau == 0\f$, l'expression est singulière, aucun traitement spécifique n'est appliqué ici.
+	/// - <b>Exponential</b> : le calcul du coût rejette les paramètres dont \f$\tau\f$ est non fini ou non strictement positif.
 	/// </remarks>
 	void base(const std::vector<double>& p);
 
@@ -183,13 +184,10 @@ protected:
 	/// \f[\frac{\partial f}{\partial p} = a \times \ln(x) \times x^{\alpha},\quad \frac{\partial f}{\partial a} = x^{\alpha},\quad \frac{\partial f}{\partial
 	/// b} = 1\f]\n
 	///   Pour \f$x \le 0\f$ et \f$p\f$ non entier, <c>std::pow</c> peut produire <c>NaN</c>.\n
-	/// - <b>Exponential</b> : \f[f(x)=(b - a)\exp(-\tfrac{x-x_0}{\tau}) + a,\quad p=[x_0, a, \tau, b]\f]\n
-	///   \f[\begin{aligned}
-	///   \frac{\partial f}{\partial x_0} &= (b-a) \times \frac{1}{\tau} \times E,\quad & \frac{\partial f}{\partial a} &= 1 - E, \\
-	///   \frac{\partial f}{\partial \tau} &= (b-a) \times \frac{x-x_0}{\tau^2} \times E,\quad & \frac{\partial f}{\partial b} &= E, \\
-	///   E&=\exp\!\big(-\tfrac{x-x_0}{\tau}\big)
-	///   \end{aligned}\f]\n
-	/// - Aucun <c>try/except</c> : en cas de \f$\tau==0\f$, le modèle est singulier.
+	/// - <b>Exponential</b> : \f$f(x)=B+(A-B)(1-\exp(-x/\tau)),\quad p=[A, \tau, B]\f$.
+	///   \f[\frac{\partial f}{\partial A}=1-E,\qquad
+	///   \frac{\partial f}{\partial\tau}=(B-A)\frac{x}{\tau^2}E,\qquad
+	///   \frac{\partial f}{\partial B}=E,\quad E=\exp(-x/\tau).\f]
 	/// </remarks>
 	void deriv();
 
