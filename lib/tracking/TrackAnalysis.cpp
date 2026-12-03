@@ -15,25 +15,26 @@
 
 namespace palm_tracer::tracking::analysis {
 //-------------------------------------------------------------------------------------------------
-TrackAnalysis::Results TrackAnalysis::Compute(const std::vector<Track>& tracks) const
+TrackAnalysis::Result TrackAnalysis::Compute(const Track& track) const
 {
-	Results results;
-	const auto TrackCount = tracks.size();
-	// Réserve une ligne par trajectoire dans chaque tableau pour que les threads gardent le même ordre de sortie.
-	results.msd.resize(TrackCount);
-	results.instantDiffusion.resize(TrackCount);
-	results.fits.resize(TrackCount);
+	Result result;
+	computeMSD(track, 0, track.points.size(), result.msd);
+	if (!track.points.empty()) { computeFitMetrics(track, result.msd, result.fits); }
+	// Chaque fenêtre construit son propre MSD avec les paires internes à la fenêtre.
+	computeInstantDiffusion(track, result.instantDiffusion);
+	return result;
+}
 
+//-------------------------------------------------------------------------------------------------
+std::vector<TrackAnalysis::Result> TrackAnalysis::Compute(const std::vector<Track>& tracks) const
+{
+	std::vector<Result> results(tracks.size());
+	const auto TrackCount = static_cast<int>(tracks.size());
+	// Chaque thread écrit à l'indice de la trajectoire analysée.
 	#pragma omp parallel for
-	for (int i = 0; i < static_cast<int>(TrackCount); ++i) {
-		const auto Index          = static_cast<size_t>(i);
-		const Track& CurrentTrack = tracks[Index];
-
-		auto& msd = results.msd[Index];
-		computeMSD(CurrentTrack, 0, CurrentTrack.points.size(), msd);
-		if (!msd.empty()) { computeFitMetrics(CurrentTrack, msd, results.fits[Index]); }
-		// Chaque fenêtre construit son propre MSD local. Le MSD global agrège des paires extérieures à ces fenêtres.
-		computeInstantDiffusion(CurrentTrack, results.instantDiffusion[Index]);
+	for (int i = 0; i < TrackCount; ++i) {
+		const auto Index = static_cast<size_t>(i);
+		results[Index]   = Compute(tracks[Index]);
 	}
 	return results;
 }
@@ -99,14 +100,20 @@ void TrackAnalysis::computeInstantDiffusion(const Track& track, std::vector<doub
 //-------------------------------------------------------------------------------------------------
 void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<double>& msd, FitResults& result) const
 {
-	if (msd.size() < 2) { return; }
-	const auto& First         = track.points.front();
-	const auto& Last          = track.points.back();
-	const auto PlaneSpan      = static_cast<double>(Last.plane_ - First.plane_);
-	const double SlopeDivisor = (is3D_ ? 6.0 : 4.0) * timeStep_; // 2*d*Δt
+	const auto& First    = track.points.front();
+	const auto& Last     = track.points.back();
+	const auto PlaneSpan = static_cast<double>(Last.plane_ - First.plane_);
 
+	// La ligne de synthèse conserve ses métadonnées même sans assez d'écarts pour ajuster un modèle.
 	result.length = PlaneSpan + 1;
 	for (const auto& Detection : track.points) { result.intensity += Detection.intensity_; }
+	if (msd.size() < 2) { return; }
+	const double SlopeDivisor = (is3D_ ? 6.0 : 4.0) * timeStep_; // 2*d*Δt
+
+	// Un paramètre non fini rend le bloc entier inexploitable.
+	const auto StoreIfFinite = [](auto& block, const auto& values) {
+		if (std::ranges::all_of(values, [](const double value) { return std::isfinite(value); })) { block = values; }
+	};
 
 	// Le linéaire initial porte sur les petits écarts du MSD calculé sur toute la trajectoire.
 	Fit fit(fit_mode::linear, fitLength_);
@@ -114,7 +121,9 @@ void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<doub
 	if (!(InitialScore < 0) && !fit.HasBlink()) {
 		const auto Values = fit.GetP();
 		const double D    = Values[0] / SlopeDivisor;
-		result.initial    = std::array{D < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : D, Values[1], InitialScore};
+		if (std::isfinite(D)) {
+			StoreIfFinite(result.initial, std::array{D < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : D, Values[1], InitialScore});
+		}
 	}
 
 	// Les trois modèles globaux utilisent le même MSD. Le solveur ignore les écarts sans paire.
@@ -124,7 +133,9 @@ void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<doub
 	if (!(LinearScore < 0)) {
 		const auto Values = fit.GetP();
 		const double D    = Values[0] / SlopeDivisor;
-		result.linear     = std::array{D < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : D, Values[1], LinearScore};
+		if (std::isfinite(D)) {
+			StoreIfFinite(result.linear, std::array{D < MINIMUM_INSTANT_DIFFUSION ? MINIMUM_INSTANT_DIFFUSION : D, Values[1], LinearScore});
+		}
 	}
 
 	fit.SetMode(fit_mode::power, msd.size());
@@ -132,7 +143,7 @@ void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<doub
 	if (!(PowerScore < 0)) {
 		const auto Values           = fit.GetP();
 		const auto DistancePerPlane = Last.GetDistance(First) / PlaneSpan;
-		result.power                = std::array{Values[0], Values[1], DistancePerPlane / timeStep_, PowerScore};
+		StoreIfFinite(result.power, std::array{Values[0], Values[1], DistancePerPlane / timeStep_, PowerScore});
 	}
 
 	fit.SetMode(fit_mode::exponential, msd.size());
@@ -150,11 +161,11 @@ void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<doub
 
 	// Lorsque tau sort de cette plage, les données ne couvrent pas la transition vers le plateau.
 	const bool TauInRange = FirstValidLag <= TauInPlanes && TauInPlanes <= LastValidLag;
-	const double Quality = TauInRange ? ExponentialScore : -1.0;
+	if (!TauInRange) { return; }
 	const double Rise = Plateau - Origin;
 	// Un domaine circulaire uniformément exploré en 2D a un plateau de déplacement quadratique égal à R².
-	const bool RadiusAvailable = !is3D_ && Rise > 0 && TauInRange;
+	const bool RadiusAvailable = !is3D_ && Rise > 0;
 	const double Radius        = RadiusAvailable ? std::sqrt(Rise) : -1.0;
-	result.exponential = std::array{Plateau, TauInPlanes * timeStep_, Origin, Radius, Quality};
+	StoreIfFinite(result.exponential, std::array{Plateau, TauInPlanes * timeStep_, Origin, Radius, ExponentialScore});
 }
 } // namespace palm_tracer::tracking::analysis
