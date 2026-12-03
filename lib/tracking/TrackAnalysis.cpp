@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 #include "Fit.hpp"
 
@@ -126,9 +127,10 @@ void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<doub
 		}
 	}
 
-	// Les trois modèles globaux utilisent le même MSD. Le solveur ignore les écarts sans paire.
-	// Un ajustement initial indisponible ne rend pas les modèles globaux indisponibles.
-	fit.SetMode(fit_mode::linear, msd.size());
+	// La coupure s'applique aux écarts de plans. Le solveur ignore ensuite les écarts conservés sans paire.
+	const size_t GlobalLength = msd.size() - std::min(msd.size(), lastToExclude_);
+	if (GlobalLength < 2) { return; }
+	fit.SetMode(fit_mode::linear, GlobalLength);
 	const double LinearScore = fit.Compute(msd);
 	if (!(LinearScore < 0)) {
 		const auto Values = fit.GetP();
@@ -138,7 +140,7 @@ void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<doub
 		}
 	}
 
-	fit.SetMode(fit_mode::power, msd.size());
+	fit.SetMode(fit_mode::power, GlobalLength);
 	const double PowerScore = fit.Compute(msd);
 	if (!(PowerScore < 0)) {
 		const auto Values           = fit.GetP();
@@ -146,18 +148,19 @@ void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<doub
 		StoreIfFinite(result.power, std::array{Values[0], Values[1], DistancePerPlane / timeStep_, PowerScore});
 	}
 
-	fit.SetMode(fit_mode::exponential, msd.size());
+	fit.SetMode(fit_mode::exponential, GlobalLength);
 	const double ExponentialScore = fit.Compute(msd);
 	if (ExponentialScore < 0) { return; }
 	const auto Values    = fit.GetP();
 	const double Plateau = Values[0], TauInPlanes = Values[1], Origin = Values[2];
 
-	// Après l'ajustement, repère les bornes du MSD observé en ignorant les écarts sans paire.
+	// Tau est évalué sur les écarts réellement utilisés par le fit, avec la coupure et les trous.
+	const auto GlobalMSD     = std::span(msd).first(GlobalLength);
 	const auto HasMSD        = [](const double value) { return value >= 0; };
-	const auto FirstValidMSD = std::ranges::find_if(msd, HasMSD);
-	const auto LastValidMSD  = std::find_if(msd.rbegin(), msd.rend(), HasMSD);
-	const auto FirstValidLag = static_cast<double>(FirstValidMSD - msd.begin() + 1);
-	const auto LastValidLag  = static_cast<double>(LastValidMSD.base() - msd.begin());
+	const auto FirstValidMSD = std::ranges::find_if(GlobalMSD, HasMSD);
+	const auto LastValidMSD  = std::find_if(GlobalMSD.rbegin(), GlobalMSD.rend(), HasMSD);
+	const auto FirstValidLag = static_cast<double>(FirstValidMSD - GlobalMSD.begin() + 1);
+	const auto LastValidLag  = static_cast<double>(LastValidMSD.base() - GlobalMSD.begin());
 
 	// Lorsque tau sort de cette plage, les données ne couvrent pas la transition vers le plateau.
 	const bool TauInRange = FirstValidLag <= TauInPlanes && TauInPlanes <= LastValidLag;

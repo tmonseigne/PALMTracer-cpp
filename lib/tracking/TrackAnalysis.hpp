@@ -45,7 +45,9 @@ public:
 	/// <param name="fitLength">Nombre d'écarts pour le linéaire initial et l'Instant D.</param>
 	/// <param name="is3D">Utilise le facteur de diffusion en trois dimensions lorsque vrai.</param>
 	/// <param name="timeStep">Temps entre deux plans consécutifs, en secondes.</param>
-	explicit TrackAnalysis(size_t fitLength = 0, bool is3D = false, double timeStep = 0.05) : fitLength_(fitLength), is3D_(is3D), timeStep_(timeStep) { }
+	/// <param name="lastToExclude">Nombre de grands écarts de plans à retirer des ajustements globaux.</param>
+	explicit TrackAnalysis(size_t fitLength = 0, bool is3D = false, double timeStep = 0.05, size_t lastToExclude = 0)
+		: fitLength_(fitLength), is3D_(is3D), timeStep_(timeStep), lastToExclude_(lastToExclude) { }
 
 	/// <summary>Calcule le MSD, la diffusion instantanée et les ajustements d'une trajectoire.</summary>
 	/// <param name="track">Trajectoire avec détections triées par plan et coordonnées déjà calibrées. En 2D, Z vaut zéro.</param>
@@ -60,7 +62,8 @@ public:
 private:
 	size_t fitLength_; ///< Nombre d'écarts des ajustements linéaires initial et locaux.
 	bool is3D_;        ///< Dimension utilisée dans la conversion de pente en diffusion.
-	double timeStep_;  ///< Pas de temps entre deux plans consécutifs, en secondes.
+	double timeStep_;       ///< Pas de temps entre deux plans consécutifs, en secondes.
+	size_t lastToExclude_; ///< Nombre de grands écarts de plans retirés des ajustements globaux.
 
 	/// <summary>Calcule le déplacement quadratique moyen (MSD) pour chaque écart possible entre deux plans.
 	/// Pour deux détections \f$i\f$ et \f$j\f$, \f$p_i\f$ et \f$p_j\f$ sont leurs numéros de plan et \f$\mathbf r_i\f$ et \f$\mathbf r_j\f$ leurs positions.
@@ -102,7 +105,7 @@ private:
 	void computeInstantDiffusion(const Track& track, std::vector<double>& result) const;
 
 	/// <summary>Calcule les métriques du fit linéaire initial et des trois modèles globaux sur le même MSD.
-	/// Le linéaire initial utilise les écarts de 1 à <c>fitLength_</c> plans. Les ajustements globaux utilisent tous les écarts avec au moins une paire.
+	/// Le linéaire initial utilise les écarts de 1 à <c>fitLength_</c> plans. Les ajustements globaux utilisent les écarts avec au moins une paire après retrait des <c>lastToExclude_</c> plus grands écarts de plans.
 	/// </summary>
 	/// <param name="track">Trajectoire non vide à analyser.</param>
 	/// <param name="msd">MSD global, indexé par écart en plans.</param>
