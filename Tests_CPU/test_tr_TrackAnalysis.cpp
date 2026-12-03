@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -24,6 +25,17 @@ Tracks LoadTracksData(const bool is3D)
 	return result;
 }
 
+/// <summary>Construit deux groupes stationnaires successifs avec un MSD qui atteint un plateau.</summary>
+Track MakePlateauTrack()
+{
+	Track track;
+	for (size_t i = 0; i < 16; ++i) {
+		const Vec3D Position{.x = i < 8 ? 0.0 : 1.0, .y = 0, .z = 0};
+		track.points.emplace_back(i + 1, i + 1, Position, Position, 1, 1);
+	}
+	return track;
+}
+
 /// <summary>Compare les mesures internes au CSV, dont la première colonne contient l'identifiant écrit par la DLL.</summary>
 void ExpectAnalysisNear(const Table& actual, Table expected, const double absolute = 1e-5, const double relative = 0.0)
 {
@@ -31,14 +43,25 @@ void ExpectAnalysisNear(const Table& actual, Table expected, const double absolu
 	ExpectTableNear(actual, expected, absolute, relative);
 }
 
+/// <summary>Récupère une série de chaque trajectoire pour la comparer aux lignes de référence.</summary>
+Table CollectSeries(const std::vector<analysis::TrackAnalysis::Result>& results,
+                    std::vector<double> analysis::TrackAnalysis::Result::* series)
+{
+	Table rows;
+	rows.reserve(results.size());
+	for (const auto& result : results) { rows.push_back(result.*series); }
+	return rows;
+}
+
 /// <summary>Compare le bloc initial et un modèle global à une référence CSV historique.</summary>
 template <size_t N>
-void ExpectFitNear(const analysis::TrackAnalysis::Results& results, const Table& expected,
+void ExpectFitNear(const std::vector<analysis::TrackAnalysis::Result>& results, const Table& expected,
                    std::optional<std::array<double, N>> analysis::TrackAnalysis::FitResults::* model,
                    const double relative)
 {
 	Table actual;
-	for (const auto& fit : results.fits) {
+	for (const auto& result : results) {
+		const auto& fit   = result.fits;
 		const auto& Model = fit.*model;
 		if (!fit.initial || !Model) { continue; }
 		const auto& Initial = *fit.initial;
@@ -78,7 +101,7 @@ TEST(TrackAnalysisTests, MSDWithGaps)
 	Tracks tracks;
 	tracks.LoadTracks(InitialTracks.data(), 10, 1);
 	const auto Results = analysis::TrackAnalysis{}.Compute(tracks.GetTracks());
-	ExpectAnalysisNear(Results.msd, Ref);
+	ExpectAnalysisNear(CollectSeries(Results, &analysis::TrackAnalysis::Result::msd), Ref);
 }
 
 /// <summary>Compare tous les lags MSD aux références 2D et 3D.</summary>
@@ -86,7 +109,8 @@ TEST_P(TrackAnalysisDimensionTests, MSD)
 {
 	const auto Tracks  = LoadTracksData(GetParam());
 	const auto Results = analysis::TrackAnalysis{}.Compute(Tracks.GetTracks());
-	ExpectAnalysisNear(Results.msd, LoadCsv(InputPath / "ref" / (GetParam() ? "tracking2-MSD-True.csv" : "tracking2-MSD-False.csv")));
+	ExpectAnalysisNear(CollectSeries(Results, &analysis::TrackAnalysis::Result::msd),
+	                   LoadCsv(InputPath / "ref" / (GetParam() ? "tracking2-MSD-True.csv" : "tracking2-MSD-False.csv")));
 }
 
 /// <summary>Compare le modèle linéaire et les métriques initiales aux références 2D et 3D.</summary>
@@ -110,16 +134,15 @@ TEST(TrackAnalysisTests, InstantDiffusion)
 	auto expected = LoadCsv(InputPath / "ref/tracking2-InstantD-True.csv");
 	for (auto& row : expected) { for (size_t i = 1; i < row.size(); ++i) { row[i] = std::pow(10.0, row[i]); } }
 	const auto Results = Analysis.Compute(Tracks.GetTracks());
-	ExpectAnalysisNear(Results.instantDiffusion, expected);
+	ExpectAnalysisNear(CollectSeries(Results, &analysis::TrackAnalysis::Result::instantDiffusion), expected);
 }
 
 /// <summary>Un linéaire initial trop long n'empêche pas les fits globaux sur les écarts disponibles.</summary>
 TEST(TrackAnalysisTests, KeepsGlobalFitsWithoutInitialFit)
 {
-	const auto Tracks  = LoadTracksData(false);
-	const auto Results = analysis::TrackAnalysis(6, false, 1).Compute(Tracks.GetTracks());
-	ASSERT_EQ(Results.fits.size(), 1);
-	const auto& Fit = Results.fits.front();
+	const auto Track = MakePlateauTrack();
+	const auto Result = analysis::TrackAnalysis(Track.points.size(), false, 1).Compute(Track);
+	const auto& Fit   = Result.fits;
 	EXPECT_FALSE(Fit.initial.has_value());
 	EXPECT_TRUE(Fit.linear.has_value());
 	EXPECT_TRUE(Fit.power.has_value());
@@ -129,30 +152,24 @@ TEST(TrackAnalysisTests, KeepsGlobalFitsWithoutInitialFit)
 /// <summary>Convertit tau en secondes et ne renseigne le rayon circulaire qu'en 2D.</summary>
 TEST(TrackAnalysisTests, ExponentialTimeStepAndCircularRadius)
 {
-	Track track;
-	// Deux groupes stationnaires successifs donnent un MSD de 1 µm² à partir d'un écart de huit plans.
-	for (size_t i = 0; i < 16; ++i) {
-		const Vec3D Position{.x = i < 8 ? 0.0 : 1.0, .y = 0, .z = 0};
-		track.points.emplace_back(i + 1, i + 1, Position, Position, 1, 1);
-	}
-	const std::vector<Track> Input{track};
-	const auto UnitStep = analysis::TrackAnalysis(4, false, 1).Compute(Input);
-	const auto ShortStep = analysis::TrackAnalysis(4, false, 0.05).Compute(Input);
-	const auto Spatial = analysis::TrackAnalysis(4, true, 0.05).Compute(Input);
-	ASSERT_TRUE(UnitStep.fits[0].exponential.has_value());
-	ASSERT_TRUE(ShortStep.fits[0].exponential.has_value());
-	ASSERT_TRUE(Spatial.fits[0].exponential.has_value());
-	const auto& Fit = *ShortStep.fits[0].exponential;
-	EXPECT_DOUBLE_EQ(Fit[1], (*UnitStep.fits[0].exponential)[1] * 0.05);
+	const auto Track = MakePlateauTrack();
+	const auto UnitStep  = analysis::TrackAnalysis(4, false, 1).Compute(Track);
+	const auto ShortStep = analysis::TrackAnalysis(4, false, 0.05).Compute(Track);
+	const auto Spatial   = analysis::TrackAnalysis(4, true, 0.05).Compute(Track);
+	ASSERT_TRUE(UnitStep.fits.exponential.has_value());
+	ASSERT_TRUE(ShortStep.fits.exponential.has_value());
+	ASSERT_TRUE(Spatial.fits.exponential.has_value());
+	const auto& Fit = *ShortStep.fits.exponential;
+	EXPECT_DOUBLE_EQ(Fit[1], (*UnitStep.fits.exponential)[1] * 0.05);
 	EXPECT_GT(Fit[0], Fit[2]);
 	EXPECT_DOUBLE_EQ(Fit[3], std::sqrt(Fit[0] - Fit[2]));
 	EXPECT_GE(Fit.back(), 0);
-	EXPECT_DOUBLE_EQ((*Spatial.fits[0].exponential)[3], -1);
-	EXPECT_GE(Spatial.fits[0].exponential->back(), 0);
+	EXPECT_DOUBLE_EQ((*Spatial.fits.exponential)[3], -1);
+	EXPECT_GE(Spatial.fits.exponential->back(), 0);
 }
 
 /// <summary>Signale un tau antérieur au premier MSD valide, même lorsque celui-ci est à deux plans.</summary>
-TEST(TrackAnalysisTests, RejectsExponentialRadiusWhenTauPrecedesFirstValidLag)
+TEST(TrackAnalysisTests, RejectsExponentialWhenTauPrecedesFirstValidLag)
 {
 	constexpr std::array X{0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 	std::vector<Track> tracks{{1, {}}, {2, {}}};
@@ -162,27 +179,30 @@ TEST(TrackAnalysisTests, RejectsExponentialRadiusWhenTauPrecedesFirstValidLag)
 		tracks[1].points.emplace_back(i + 1, 2 * i + 1, Position, Position, 1, 1);
 	}
 	constexpr double TimeStep = 0.05;
-	const auto Results = analysis::TrackAnalysis(4, false, TimeStep).Compute(tracks);
-	const auto& Regular = Results.fits[0];
-	const auto& Gapped = Results.fits[1];
+	const auto Results        = analysis::TrackAnalysis(4, false, TimeStep).Compute(tracks);
+	const auto& Regular       = Results[0].fits;
+	const auto& Gapped        = Results[1].fits;
 	ASSERT_TRUE(Regular.initial.has_value());
 	ASSERT_TRUE(Regular.linear.has_value());
 	ASSERT_TRUE(Regular.power.has_value());
 	ASSERT_TRUE(Gapped.linear.has_value());
-	ASSERT_TRUE(Regular.exponential.has_value());
-	ASSERT_TRUE(Gapped.exponential.has_value());
+	EXPECT_FALSE(Regular.exponential.has_value());
+	EXPECT_FALSE(Gapped.exponential.has_value());
 
-	EXPECT_GE(Results.msd[0][0], 0);
-	EXPECT_DOUBLE_EQ(Results.msd[1][0], -1);
-	EXPECT_GE(Results.msd[1][1], 0);
-	EXPECT_LT((*Regular.exponential)[1], TimeStep);
-	// Ce tau est supérieur au pas de temps, mais inférieur au premier écart exploitable de deux plans.
-	EXPECT_GT((*Gapped.exponential)[1], TimeStep);
-	EXPECT_LT((*Gapped.exponential)[1], 2 * TimeStep);
-	EXPECT_DOUBLE_EQ((*Regular.exponential)[3], -1);
-	EXPECT_DOUBLE_EQ(Regular.exponential->back(), -1);
-	EXPECT_DOUBLE_EQ((*Gapped.exponential)[3], -1);
-	EXPECT_DOUBLE_EQ(Gapped.exponential->back(), -1);
+	const auto& RegularMSD = Results[0].msd;
+	const auto& GappedMSD  = Results[1].msd;
+	EXPECT_GE(RegularMSD[0], 0);
+	EXPECT_DOUBLE_EQ(GappedMSD[0], -1);
+	EXPECT_GE(GappedMSD[1], 0);
+	Fit regularFit(fit_mode::exponential, RegularMSD.size());
+	ASSERT_GE(regularFit.Compute(RegularMSD), 0);
+	EXPECT_LT(regularFit.GetP()[1], 1);
+	// Le tau brut est supérieur à un plan, mais précède le premier MSD observé à deux plans.
+	Fit gappedFit(fit_mode::exponential, GappedMSD.size());
+	ASSERT_GE(gappedFit.Compute(GappedMSD), 0);
+	const double TauInPlanes = gappedFit.GetP()[1];
+	EXPECT_GT(TauInPlanes, 1);
+	EXPECT_LT(TauInPlanes, 2);
 }
 
 /// <summary>Signale un tau qui dépasse le dernier MSD valide et conserve les autres ajustements.</summary>
@@ -190,22 +210,36 @@ TEST(TrackAnalysisTests, RejectsExponentialWhenTauExceedsLastValidLag)
 {
 	constexpr double TimeStep = 0.05;
 	const auto Tracks         = LoadTracksData(false);
-	const auto Results        = analysis::TrackAnalysis(4, false, TimeStep).Compute(Tracks.GetTracks());
-	ASSERT_EQ(Results.fits.size(), 1);
-	const auto& Fit = Results.fits.front();
-	ASSERT_TRUE(Fit.initial.has_value());
-	ASSERT_TRUE(Fit.linear.has_value());
-	ASSERT_TRUE(Fit.power.has_value());
-	ASSERT_TRUE(Fit.exponential.has_value());
-	const auto& Exponential = *Fit.exponential;
-	const auto& MSD         = Results.msd.front();
+	ASSERT_EQ(Tracks.GetTracks().size(), 1);
+	const auto Result = analysis::TrackAnalysis(4, false, TimeStep).Compute(Tracks.GetTracks().front());
+	const auto& Fits  = Result.fits;
+	ASSERT_TRUE(Fits.initial.has_value());
+	ASSERT_TRUE(Fits.linear.has_value());
+	ASSERT_TRUE(Fits.power.has_value());
+	EXPECT_FALSE(Fits.exponential.has_value());
+	const auto& MSD = Result.msd;
 	ASSERT_FALSE(MSD.empty());
 	EXPECT_GE(MSD.back(), 0);
-	EXPECT_TRUE(std::isfinite(Exponential[0]));
-	EXPECT_GT(Exponential[1], static_cast<double>(MSD.size()) * TimeStep);
-	EXPECT_TRUE(std::isfinite(Exponential[2]));
-	EXPECT_DOUBLE_EQ(Exponential[3], -1);
-	EXPECT_DOUBLE_EQ(Exponential.back(), -1);
+	Fit unconstrained(fit_mode::exponential, MSD.size());
+	ASSERT_GE(unconstrained.Compute(MSD), 0);
+	EXPECT_GT(unconstrained.GetP()[1], static_cast<double>(MSD.size()));
+}
+
+/// <summary>Écarte les blocs dont une conversion physique déborde malgré un MSD fini.</summary>
+TEST(TrackAnalysisTests, RejectsNonFiniteFitMetrics)
+{
+	Track track;
+	for (size_t i = 0; i < 6; ++i) {
+		const Vec3D Position{.x = 10.0 * static_cast<double>(i), .y = 0, .z = 0};
+		track.points.emplace_back(i + 1, i + 1, Position, Position, 1, 1);
+	}
+	constexpr double TimeStep = std::numeric_limits<double>::min();
+	const auto Result = analysis::TrackAnalysis(4, false, TimeStep).Compute(track);
+	ASSERT_EQ(Result.msd.size(), 5);
+	EXPECT_TRUE(std::isfinite(Result.msd.back()));
+	EXPECT_FALSE(Result.fits.initial.has_value());
+	EXPECT_FALSE(Result.fits.linear.has_value());
+	EXPECT_FALSE(Result.fits.power.has_value());
 }
 
 /// <summary>Vérifie les paramètres simulés sur le MSD moyen des trois ensembles de trajectoires 2D.</summary>
@@ -229,8 +263,8 @@ TEST(TrackAnalysisTests, RecoversSyntheticTrackMetrics)
 		std::vector<double> mean(99, 0);
 		for (size_t i = 0; i < Tracks.size(); ++i) {
 			ASSERT_EQ(Tracks[i].points.size(), 100);
-			ASSERT_EQ(Results.msd[i].size(), mean.size());
-			for (size_t k = 0; k < mean.size(); ++k) { mean[k] += Results.msd[i][k]; }
+			ASSERT_EQ(Results[i].msd.size(), mean.size());
+			for (size_t k = 0; k < mean.size(); ++k) { mean[k] += Results[i].msd[k]; }
 		}
 		for (double& value : mean) { value /= static_cast<double>(Tracks.size()); }
 		Fit fit(Mode, mean.size());
@@ -266,14 +300,12 @@ TEST(TrackAnalysisTests, RecoversSyntheticTrackMetrics)
 	}
 }
 
-/// <summary>Les analyses d'un objet sans trajectoire donnent des tableaux vides.</summary>
+/// <summary>Un lot sans trajectoire produit une liste de résultats vide.</summary>
 TEST(TrackAnalysisTests, AnalysisEmptyState)
 {
 	const Tracks Tracks;
 	const analysis::TrackAnalysis Analysis(4);
 	const auto Results = Analysis.Compute(Tracks.GetTracks());
-	EXPECT_TRUE(Results.msd.empty());
-	EXPECT_TRUE(Results.instantDiffusion.empty());
-	EXPECT_TRUE(Results.fits.empty());
+	EXPECT_TRUE(Results.empty());
 }
 } // namespace palm_tracer::tracking

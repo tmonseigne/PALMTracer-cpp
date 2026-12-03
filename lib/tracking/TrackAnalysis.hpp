@@ -24,21 +24,21 @@ namespace palm_tracer::tracking::analysis {
 class TrackAnalysis {
 public:
 	/// <summary>Métriques sur une trajectoire. La qualité est la dernière valeur de chaque ajustement.</summary>
-	/// <remarks>Un modèle absent n'a pas fourni de résultat exportable.</remarks>
+	/// <remarks>Un modèle absent a échoué ou une de ses métriques est non finie.</remarks>
 	struct FitResults {
 		double length    = 0.0;                           ///< Étendue en plans, extrémités incluses.
 		double intensity = 0.0;                           ///< Intensité totale des détections.
 		std::optional<std::array<double, 3>> initial;     ///< Diffusion initiale, MSD prédit à zéro, qualité.
 		std::optional<std::array<double, 3>> linear;      ///< Diffusion globale, MSD prédit à zéro, qualité.
 		std::optional<std::array<double, 4>> power;       ///< Exposant, coefficient K, vitesse nette, qualité.
-		std::optional<std::array<double, 5>> exponential; ///< Plateau, tau en secondes, MSD extrapolé à zéro, rayon 2D et qualité. Les deux derniers valent -1 si tau est hors de la plage des MSD valides.
+		std::optional<std::array<double, 5>> exponential; ///< Plateau, tau en secondes, MSD extrapolé à zéro, rayon 2D et qualité.
 	};
 
-	/// <summary>Tableaux dans l'ordre des trajectoires d'entrée. Les lignes contiennent uniquement les valeurs calculées.</summary>
-	struct Results {
-		std::vector<std::vector<double>> msd;              ///< MSD par écart de plans.
-		std::vector<std::vector<double>> instantDiffusion; ///< Diffusion locale par fenêtre.
-		std::vector<FitResults> fits;                      ///< Métriques initiales et globales par trajectoire.
+	/// <summary>Résultats d'analyse d'une trajectoire.</summary>
+	struct Result {
+		std::vector<double> msd;              ///< MSD par écart de plans.
+		std::vector<double> instantDiffusion; ///< Diffusion locale par fenêtre.
+		FitResults fits;                      ///< Métriques initiales et globales.
 	};
 
 	/// <summary>Prépare les paramètres communs à toute l'analyse.</summary>
@@ -47,10 +47,15 @@ public:
 	/// <param name="timeStep">Temps entre deux plans consécutifs, en secondes.</param>
 	explicit TrackAnalysis(size_t fitLength = 0, bool is3D = false, double timeStep = 0.05) : fitLength_(fitLength), is3D_(is3D), timeStep_(timeStep) { }
 
-	/// <summary>Calcule les trois tableaux en parallèle par trajectoire.</summary>
-	/// <param name="tracks">Trajectoires avec détections triées par plan et coordonnées déjà calibrées. En 2D, Z vaut zéro.</param>
-	/// <returns>Une ligne par trajectoire et par tableau. Les fenêtres non ajustables et les écarts sans paire valent <c>-1</c>.</returns>
-	[[nodiscard]] Results Compute(const std::vector<Track>& tracks) const;
+	/// <summary>Calcule le MSD, la diffusion instantanée et les ajustements d'une trajectoire.</summary>
+	/// <param name="track">Trajectoire avec détections triées par plan et coordonnées déjà calibrées. En 2D, Z vaut zéro.</param>
+	/// <returns>Les fenêtres non ajustables et les écarts sans paire valent <c>-1</c>.</returns>
+	[[nodiscard]] Result Compute(const Track& track) const;
+
+	/// <summary>Analyse les trajectoires en parallèle avec les mêmes paramètres.</summary>
+	/// <param name="tracks">Trajectoires préparées selon les mêmes conventions que pour une analyse individuelle.</param>
+	/// <returns>Un résultat par trajectoire dans l'ordre d'entrée.</returns>
+	[[nodiscard]] std::vector<Result> Compute(const std::vector<Track>& tracks) const;
 
 private:
 	size_t fitLength_; ///< Nombre d'écarts des ajustements linéaires initial et locaux.

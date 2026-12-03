@@ -1,6 +1,9 @@
 #include "TestUtils.hpp"
 #include "../CPU/TrackAnalysisAdapter.hpp"
 
+#include "tracking/TrackAnalysis.hpp"
+#include "tracking/Tracks.hpp"
+
 #include <array>
 #include <span>
 #include <tuple>
@@ -31,8 +34,8 @@ Table Decode(const std::span<const double> buffer)
 /// <summary>Combinaisons indépendantes des analyses activables sans fit global.</summary>
 class AnalysisSelectionTests : public testing::TestWithParam<std::tuple<bool, bool>> { };
 
-/// <summary>Modes exposés par la DLL, y compris le repli historique sur le modèle linéaire.</summary>
-class AnalysisFitModeTests : public testing::TestWithParam<uint64_t> { };
+/// <summary>Compare le tableau commun avec et sans résultat du linéaire initial.</summary>
+class CombinedFitRowsTests : public testing::TestWithParam<size_t> { };
 } // namespace
 
 /// <summary>Vérifie la sélection des sorties, les trous temporels et une diffusion calculable analytiquement.</summary>
@@ -69,34 +72,54 @@ INSTANTIATE_TEST_SUITE_P(, AnalysisSelectionTests, testing::Combine(testing::Boo
                            return std::string(std::get<0>(info.param) ? "MSD" : "NoMSD") + (std::get<1>(info.param) ? "Instant" : "NoInstant");
                            });
 
-/// <summary>Compare le choix du modèle et la sérialisation des métriques aux CSV existants.</summary>
-TEST_P(AnalysisFitModeTests, MatchesExistingFitReference)
+/// <summary>Vérifie l’ordre des quatre blocs, en gardant les lignes avec des fits partiellement ou totalement absents.</summary>
+TEST_P(CombinedFitRowsTests, WritesCombinedFitRows)
 {
 	auto input = LoadCsv(InputPath / "tracking2.csv");
 	for (auto& row : input) { row[5] = 0; }
-	const auto Values    = Flatten(input, {0, 1, 2, 3, 4, 5, 6, 7});
-	const auto Mode      = GetParam();
-	const auto Reference = Mode == 99 ? uint64_t{1} : Mode;
-	const auto Expected  = LoadCsv(InputPath / "ref" / ("tracking2-Fit-" + std::to_string(Reference) + ".csv"));
-	size_t capacity      = 1;
-	for (const auto& Row : Expected) { capacity += Row.size() + 1; }
-	std::vector<double> output(capacity + 2, GUARD);
-	constexpr std::array Params{4.0};
+	input.push_back({7, 8, 7, 0, 0, 0, 12, 1});
+	const auto Values = Flatten(input, {0, 1, 2, 3, 4, 5, 6, 7});
+	const auto FitLength = GetParam();
+	const std::array Params{static_cast<double>(FitLength)};
+
+	constexpr size_t ColumnCount = 18;
+	constexpr size_t Capacity = 2 * (1 + ColumnCount) + 1;
+	std::array<double, Capacity + 2> output;
+	output.fill(GUARD);
 	ASSERT_TRUE(AnalyzeTracks(Values.data(), nullptr, nullptr, output.data() + 1, input.size(),
-		false, false, false, 1.0, 1.0, Mode, Params.data()));
-	ExpectTableNear(Decode(std::span(output).subspan(1, capacity)), Expected, 1e-5, 1e-3);
+		false, false, false, 1.0, 1.0, 1, Params.data()));
+
+	// Les calculs de TrackAnalysis servent de référence pour vérifier uniquement la sérialisation.
+	tracking::Tracks tracks;
+	tracks.LoadTracks(Values.data(), input.size(), 1);
+	ASSERT_EQ(tracks.GetTracks().size(), 2);
+	const auto Reference = tracking::analysis::TrackAnalysis(FitLength, false, 1).Compute(tracks.GetTracks().front());
+	ASSERT_EQ(Reference.fits.initial.has_value(), FitLength == 4);
+	ASSERT_TRUE(Reference.fits.linear.has_value());
+	ASSERT_TRUE(Reference.fits.power.has_value());
+	ASSERT_FALSE(Reference.fits.exponential.has_value());
+	const auto& Fit = Reference.fits;
+	std::vector<double> expected{1, 6, 21};
+	if (Fit.initial) { expected.insert(expected.end(), Fit.initial->begin(), Fit.initial->end()); }
+	else { expected.insert(expected.end(), 3, -1.0); }
+	expected.insert(expected.end(), Fit.linear->begin(), Fit.linear->end());
+	expected.insert(expected.end(), Fit.power->begin(), Fit.power->end());
+	expected.insert(expected.end(), 5, -1.0);
+
+	std::vector<double> shortTrack(ColumnCount, -1.0);
+	shortTrack[0] = 7;
+	shortTrack[1] = 1;
+	shortTrack[2] = 12;
+	const auto Actual = Decode(std::span(output).subspan(1, Capacity));
+	ASSERT_EQ(Actual.size(), 2);
+	EXPECT_EQ(Actual[0], expected);
+	EXPECT_EQ(Actual[1], shortTrack);
 	EXPECT_DOUBLE_EQ(output.front(), GUARD);
 	EXPECT_DOUBLE_EQ(output.back(), GUARD);
 }
 
-INSTANTIATE_TEST_SUITE_P(, AnalysisFitModeTests, testing::Values(uint64_t{1}, uint64_t{2}, uint64_t{99}),
-                           ([](const testing::TestParamInfo<uint64_t>& info) {
-	                           switch (info.param) {
-	                           case 1: return "Linear";
-	                           case 2: return "Power";
-	                           default: return "UnknownModeUsesLinear";
-	                           }
-	                           }));
+INSTANTIATE_TEST_SUITE_P(, CombinedFitRowsTests, testing::Values(size_t{4}, size_t{6}),
+                           [](const testing::TestParamInfo<size_t>& info) { return info.param == 4 ? "WithInitial" : "WithoutInitial"; });
 
 /// <summary>Une entrée vide écrit uniquement les sentinelles des trois sorties activées.</summary>
 TEST(TrackAnalysisAdapterTests, WritesEmptySentinels)
