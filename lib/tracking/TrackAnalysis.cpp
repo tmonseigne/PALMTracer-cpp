@@ -8,6 +8,7 @@
 ///-------------------------------------------------------------------------------------------------
 #include "TrackAnalysis.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "Fit.hpp"
@@ -131,17 +132,29 @@ void TrackAnalysis::computeFitMetrics(const Track& track, const std::vector<doub
 	if (!(PowerScore < 0)) {
 		const auto Values           = fit.GetP();
 		const auto DistancePerPlane = Last.GetDistance(First) / PlaneSpan;
-		result.power                = std::array{Values[0], Values[1], PowerScore, DistancePerPlane / timeStep_};
+		result.power                = std::array{Values[0], Values[1], DistancePerPlane / timeStep_, PowerScore};
 	}
 
 	fit.SetMode(fit_mode::exponential, msd.size());
 	const double ExponentialScore = fit.Compute(msd);
 	if (ExponentialScore < 0) { return; }
 	const auto Values    = fit.GetP();
-	// Le rayon historique utilise a+b, avec a le plateau et b la valeur du modèle à k0.
-	const double RadiusTerm = Values[1] + Values[3];
-	if (RadiusTerm <= 0) { return; }
-	// Conserve la conversion historique de tau pour l'export actuel.
-	result.exponential = std::array{Values[1], Values[2] / timeStep_, Values[3], ExponentialScore, std::sqrt(0.75 * RadiusTerm)};
+	const double Plateau = Values[0], TauInPlanes = Values[1], Origin = Values[2];
+
+	// Après l'ajustement, repère les bornes du MSD observé en ignorant les écarts sans paire.
+	const auto HasMSD        = [](const double value) { return value >= 0; };
+	const auto FirstValidMSD = std::ranges::find_if(msd, HasMSD);
+	const auto LastValidMSD  = std::find_if(msd.rbegin(), msd.rend(), HasMSD);
+	const auto FirstValidLag = static_cast<double>(FirstValidMSD - msd.begin() + 1);
+	const auto LastValidLag  = static_cast<double>(LastValidMSD.base() - msd.begin());
+
+	// Lorsque tau sort de cette plage, les données ne couvrent pas la transition vers le plateau.
+	const bool TauInRange = FirstValidLag <= TauInPlanes && TauInPlanes <= LastValidLag;
+	const double Quality = TauInRange ? ExponentialScore : -1.0;
+	const double Rise = Plateau - Origin;
+	// Un domaine circulaire uniformément exploré en 2D a un plateau de déplacement quadratique égal à R².
+	const bool RadiusAvailable = !is3D_ && Rise > 0 && TauInRange;
+	const double Radius        = RadiusAvailable ? std::sqrt(Rise) : -1.0;
+	result.exponential = std::array{Plateau, TauInPlanes * timeStep_, Origin, Radius, Quality};
 }
 } // namespace palm_tracer::tracking::analysis

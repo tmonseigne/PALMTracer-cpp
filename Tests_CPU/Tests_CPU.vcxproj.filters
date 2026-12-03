@@ -49,6 +49,7 @@
     <ClCompile Include="..\lib\signal_processing\BSpline3D.cpp">
       <Filter>lib</Filter>
     </ClCompile>
+    <ClCompile Include="test_tr_TrackAnalysis.cpp" />
     <ClCompile Include="test_tr_Tracks.cpp" />
     <ClCompile Include="..\lib\tracking\Reconnection.cpp">
       <Filter>lib</Filter>

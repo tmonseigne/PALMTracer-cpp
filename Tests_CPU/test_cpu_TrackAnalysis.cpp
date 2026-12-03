@@ -89,12 +89,11 @@ TEST_P(AnalysisFitModeTests, MatchesExistingFitReference)
 	EXPECT_DOUBLE_EQ(output.back(), GUARD);
 }
 
-INSTANTIATE_TEST_SUITE_P(, AnalysisFitModeTests, testing::Values(uint64_t{1}, uint64_t{2}, uint64_t{3}, uint64_t{99}),
+INSTANTIATE_TEST_SUITE_P(, AnalysisFitModeTests, testing::Values(uint64_t{1}, uint64_t{2}, uint64_t{99}),
                            ([](const testing::TestParamInfo<uint64_t>& info) {
 	                           switch (info.param) {
 	                           case 1: return "Linear";
 	                           case 2: return "Power";
-	                           case 3: return "Exponential";
 	                           default: return "UnknownModeUsesLinear";
 	                           }
 	                           }));
