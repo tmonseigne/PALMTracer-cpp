@@ -140,13 +140,13 @@ TEST(TrackAnalysisTests, InstantDiffusion)
 /// <summary>La vitesse utilise uniquement le déplacement net entre les extrémités de la fenêtre.</summary>
 TEST(TrackAnalysisTests, InstantSpeedUsesNetDisplacement)
 {
-	constexpr std::array Positions{Vec3D{.x = 0, .y = 0, .z = 0}, Vec3D{.x = 3, .y = 0, .z = 0},
-	                               Vec3D{.x = 3, .y = 4, .z = 0}, Vec3D{.x = 0, .y = 4, .z = 0},
-	                               Vec3D{.x = 0, .y = 0, .z = 0}, Vec3D{.x = 3, .y = 4, .z = 0}};
+	constexpr std::array Positions{
+		Vec3D{.x = 0, .y = 0, .z = 0}, Vec3D{.x = 3, .y = 0, .z = 0},
+		Vec3D{.x = 3, .y = 4, .z = 0}, Vec3D{.x = 0, .y = 4, .z = 0},
+		Vec3D{.x = 0, .y = 0, .z = 0}, Vec3D{.x = 3, .y = 4, .z = 0}
+	};
 	Track track;
-	for (size_t i = 0; i < Positions.size(); ++i) {
-		track.points.emplace_back(i + 1, i + 1, Positions[i], Positions[i], 1, 1);
-	}
+	for (size_t i = 0; i < Positions.size(); ++i) { track.points.emplace_back(i + 1, i + 1, Positions[i], Positions[i], 1, 1); }
 
 	const auto Result = analysis::TrackAnalysis(4, false, 0.5).Compute(track);
 	// La première fenêtre revient à son point de départ. La seconde parcourt 4 µm nets en 4 plans, soit 2 s.
@@ -174,7 +174,7 @@ TEST(TrackAnalysisTests, InstantMetricsUsePlaneWindows)
 /// <summary>Un linéaire initial trop long n'empêche pas les fits globaux sur les écarts disponibles.</summary>
 TEST(TrackAnalysisTests, KeepsGlobalFitsWithoutInitialFit)
 {
-	const auto Track = MakePlateauTrack();
+	const auto Track  = MakePlateauTrack();
 	const auto Result = analysis::TrackAnalysis(Track.points.size(), false, 1).Compute(Track);
 	const auto& Fit   = Result.fits;
 	EXPECT_FALSE(Fit.initial.has_value());
@@ -186,7 +186,7 @@ TEST(TrackAnalysisTests, KeepsGlobalFitsWithoutInitialFit)
 /// <summary>Convertit tau en secondes et ne renseigne le rayon circulaire qu'en 2D.</summary>
 TEST(TrackAnalysisTests, ExponentialTimeStepAndCircularRadius)
 {
-	const auto Track = MakePlateauTrack();
+	const auto Track     = MakePlateauTrack();
 	const auto UnitStep  = analysis::TrackAnalysis(4, false, 1).Compute(Track);
 	const auto ShortStep = analysis::TrackAnalysis(4, false, 0.05).Compute(Track);
 	const auto Spatial   = analysis::TrackAnalysis(4, true, 0.05).Compute(Track);
@@ -255,8 +255,8 @@ TEST(TrackAnalysisTests, RejectsExponentialFitOnTrimmedConfinementTrack)
 	const auto Input = FlattenTrackRows(rows);
 	Tracks tracks;
 	tracks.LoadTracks(Input.data(), rows.size(), 1);
-	const auto& Track = tracks.GetTracks().front();
-	const auto Full = analysis::TrackAnalysis(4, false, 0.05).Compute(Track);
+	const auto& Track  = tracks.GetTracks().front();
+	const auto Full    = analysis::TrackAnalysis(4, false, 0.05).Compute(Track);
 	const auto Trimmed = analysis::TrackAnalysis(4, false, 0.05, 4).Compute(Track);
 	ASSERT_TRUE(Full.fits.exponential.has_value());
 	EXPECT_FALSE(Trimmed.fits.exponential.has_value());
@@ -330,7 +330,7 @@ TEST(TrackAnalysisTests, RejectsNonFiniteFitMetrics)
 		track.points.emplace_back(i + 1, i + 1, Position, Position, 1, 1);
 	}
 	constexpr double TimeStep = std::numeric_limits<double>::min();
-	const auto Result = analysis::TrackAnalysis(4, false, TimeStep).Compute(track);
+	const auto Result         = analysis::TrackAnalysis(4, false, TimeStep).Compute(track);
 	ASSERT_EQ(Result.msd.size(), 5);
 	EXPECT_TRUE(std::isfinite(Result.msd.back()));
 	EXPECT_FALSE(Result.fits.initial.has_value());

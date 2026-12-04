@@ -8,28 +8,31 @@
 ///-------------------------------------------------------------------------------------------------
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace palm_tracer::cpu {
-/// <summary>Charge les trajectoires, lance l'analyse et sérialise les tableaux demandés par l'appelant.</summary>
-/// <param name="input">Tableau contigu de trajectoires au format historique à huit colonnes.</param>
-/// <param name="outputMSD">Tampon du MSD, ignoré si <paramref name="isMSD"/> est faux.</param>
-/// <param name="outputInd">Tampon de diffusion instantanée, ignoré si <paramref name="isInd"/> est faux.</param>
-/// <param name="outputFit">Tampon des fits avec 18 valeurs par ligne, hors préfixe de longueur. Ignoré si <paramref name="fitOutput"/> vaut zéro.</param>
-/// <param name="nRow">Nombre de localisations dans l’entrée.</param>
-/// <param name="isMSD">Active l'écriture du tableau des déplacements quadratiques moyens.</param>
-/// <param name="isInd">Active l'écriture du tableau de diffusion instantanée.</param>
-/// <param name="is3D">Active les conventions de diffusion tridimensionnelle.</param>
-/// <param name="pixelSize">Échelle des coordonnées XY en unités physiques par pixel.</param>
+/// <summary>Charge les trajectoires et écrit les quatre tableaux d'analyse en un seul appel.</summary>
+/// <param name="input">Trajectoires au format à huit colonnes, avec les détections contiguës par trajectoire et triées par plan.</param>
+/// <param name="outputMSD">Tampon du MSD, une valeur par écart de plans à partir de 1.</param>
+/// <param name="outputInstantDiffusion">Tampon d'Instant D, en µm²/s.</param>
+/// <param name="outputInstantSpeed">Tampon d'Instant V, en µm/s.</param>
+/// <param name="outputFit">Tampon des fits avec une ligne par trajectoire.</param>
+/// <param name="nRow">Nombre de détections dans l'entrée.</param>
+/// <param name="is3D">Utilise le facteur de diffusion en trois dimensions. En 2D, Z doit être nul.</param>
+/// <param name="pixelSize">Échelle des coordonnées XY en µm par pixel. Z arrive déjà en µm.</param>
 /// <param name="timeStep">Pas de temps entre deux plans consécutifs, en secondes.</param>
-/// <param name="fitOutput">Une valeur non nulle active le tableau commun des fits.</param>
-/// <param name="fitParams">Paramètres empruntés ; le premier élément contient la longueur d’ajustement.</param>
-/// <returns>Vrai lorsque l’exécution se termine normalement.</returns>
-/// <remarks>Les tampons activés doivent être suffisamment grands pour leurs résultats et la sentinelle finale.
-/// Une ligne de fits contient l’identifiant, l’étendue en plans, l’intensité, puis les blocs initial, linéaire, puissance et exponentiel.
-/// Chaque bloc se termine par sa qualité. Un bloc absent est rempli avec <c>-1</c>.
-/// L’initialisation globale d’OpenMP reste à la charge de l’export DLL.</remarks>
-bool AnalyzeTracks(const double* input, double* outputMSD, double* outputInd, double* outputFit, uint64_t nRow,
-                   bool isMSD, bool isInd, bool is3D,
-                   double pixelSize, double timeStep, uint64_t fitOutput, const double* fitParams);
+/// <param name="fitLength">Nombre d'écarts du fit initial et écart en plans entre les deux bornes des fenêtres instantanées.</param>
+/// <param name="lastToExclude">Nombre de grands écarts de plans retirés des fits globaux.</param>
+/// <returns>Faux si un tampon de sortie est nul ou si l'entrée est nulle avec des détections annoncées.</returns>
+/// <remarks>
+/// Avec <c>S = dernier plan - premier plan</c>, réserver <c>S + 2</c> doubles par trajectoire avec au moins deux détections pour le MSD.
+/// Pour chacune des deux séries instantanées, réserver <c>S - fitLength + 3</c> doubles si <c>0 &lt; fitLength &lt;= S</c>.
+/// Les séries instantanées gardent une case par plan de départ, avec <c>-1</c> pour les mesures indisponibles.
+/// Réserver 19 doubles par trajectoire pour les fits. La ligne contient son préfixe de longueur, l'identifiant, la longueur en plans,
+/// l'intensité totale, puis les blocs initial, linéaire, puissance et exponentiel. Chaque bloc se termine par sa qualité.
+/// Chaque tampon doit inclure un double supplémentaire pour la sentinelle finale <c>-1</c>.
+/// </remarks>
+bool AnalyzeTracks(const double* input, double* outputMSD, double* outputInstantDiffusion, double* outputInstantSpeed, double* outputFit,
+                   uint64_t nRow, bool is3D, double pixelSize, double timeStep, uint64_t fitLength, uint64_t lastToExclude);
 } // namespace palm_tracer::cpu

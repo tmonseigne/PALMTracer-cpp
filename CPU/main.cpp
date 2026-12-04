@@ -195,38 +195,15 @@ PT_API uint64_t PT_CALL BlinkingReconnection(const double* input, double* output
 }
 
 //-------------------------------------------------------------------------------------------------
-/// <summary>Analyse les trajectoires (MSD, diffusion instantanée, fits).
-///
-/// Cette fonction charge les trajectoires et calcule les trois tableaux dans la même analyse :
-/// <list type="bullet">
-/// <item><description>les MSD pour chaque trajectoire,</description></item>
-/// <item><description>les coefficients de diffusion instantanée,</description></item>
-/// <item><description>les métriques du fit initial et des modèles globaux linéaire, puissance et exponentiel.</description></item>
-/// </list>
-/// L'adaptateur encode les résultats activés sous forme de tableaux irréguliers.</summary>
-/// <param name="input">Pointeur vers le tableau d'entrée contenant les trajectoires, au format attendu par <c>Tracks::LoadTracks</c>.</param>
-/// <param name="outputMSD">Pointeur vers le tableau de sortie pour les MSD, si <paramref name="isMSD" /> est vrai.</param>
-/// <param name="outputInd">Pointeur vers le tableau de sortie pour les coefficients de diffusion instantanée, si <paramref name="isInd" /> est vrai.</param>
-/// <param name="outputFit">Tableau commun des fits. Chaque ligne compte 18 valeurs hors préfixe de longueur. La qualité termine chaque bloc.</param>
-/// <param name="nRow">Nombre de lignes dans le tableau d'entrée (nombre de points ou de trajectoires, selon la convention de <c>LoadTracks</c>).</param>
-/// <param name="isMSD">Si vrai, écrit les MSD de toutes les trajectoires dans <paramref name="outputMSD" />.</param>
-/// <param name="isInd">Si vrai, écrit les coefficients de diffusion instantanée dans <paramref name="outputInd" />.</param>
-/// <param name="is3D">Indique si les trajectoires sont 3D (<c>true</c>) ou 2D (<c>false</c>), ce qui affecte le calcul des métriques.</param>
-/// <param name="pixelSize">Taille d'un pixel en unités physiques (par exemple µm/pixel).</param>
-/// <param name="timeStep">Pas de temps entre deux plans consécutifs, en secondes.</param>
-/// <param name="fitOutput">Une valeur non nulle active l’écriture du tableau commun des fits.</param>
-/// <param name="fitParams">Tableau de paramètres pour le fit. L'élément <c>fitParams[0]</c> doit contenir la longueur du fit (<c>fitLength</c>, nombre
-/// d’écarts de plans utilisés pour le linéaire initial et pour chaque ajustement local d’Instant D).
-/// Les autres éléments peuvent être utilisés par des variantes futures.</param>
-/// <returns>Toujours <c>true</c> si l'exécution s'est terminée sans exception. En cas d'erreur interne, une exception C++ peut être levée et doit être gérée
-/// côté appelant .NET/Python.</returns>
-PT_API bool PT_CALL TrackAnalysis(const double* input, double* outputMSD, double* outputInd, double* outputFit, const uint64_t nRow,
-                                  const bool isMSD, const bool isInd, const bool is3D,
-                                  const double pixelSize, const double timeStep, const uint64_t fitOutput, const double* fitParams)
+/// <summary>Calcule et exporte le MSD, Instant D, Instant V et le tableau commun des fits.</summary>
+/// <remarks>Voir <c>AnalyzeTracks</c> pour le format et la capacité des quatre tampons.</remarks>
+PT_API bool PT_CALL TrackAnalysis(const double* input, double* outputMSD, double* outputInstantDiffusion, double* outputInstantSpeed, double* outputFit,
+                                  const uint64_t nRow, const bool is3D, const double pixelSize, const double timeStep, const uint64_t fitLength,
+                                  const uint64_t lastToExclude)
 {
 	std::call_once(omp_init_flag, InitOpenMP);
-	return palm_tracer::cpu::AnalyzeTracks(input, outputMSD, outputInd, outputFit, nRow,
-	                                       isMSD, isInd, is3D, pixelSize, timeStep, fitOutput, fitParams);
+	return palm_tracer::cpu::AnalyzeTracks(input, outputMSD, outputInstantDiffusion, outputInstantSpeed, outputFit,
+	                                       nRow, is3D, pixelSize, timeStep, fitLength, lastToExclude);
 }
 
 
