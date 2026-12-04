@@ -9,7 +9,7 @@
 
 namespace palm_tracer::localization {
 namespace {
-constexpr std::array Params{7.0, 1.0, 2.0, 0.0}; ///< Paramètres communs des ajustements.
+constexpr std::array PARAMS{7.0, 1.0, 2.0, 0.0}; ///< Paramètres communs des ajustements.
 
 /// <summary>Réutilisation du processeur sans ajustement et avec ajustement complet.</summary>
 class FrameProcessorTests : public testing::TestWithParam<size_t> { };
@@ -43,7 +43,7 @@ TEST_P(FrameProcessorTests, ReusesWorkspaceAcrossImagesAndThresholds)
 	const auto Size = dim.GetPlaneSize();
 	const std::vector<uint16_t> Black(Size, 0);
 	const size_t Capacity = Size;
-	FrameProcessor processor(Dim, Capacity, 0.0, Fit, Params.data());
+	FrameProcessor processor(Dim, Capacity, 0.0, Fit, PARAMS.data());
 	FrameLocalizations points;
 	processor.Process(pixels.data(), 103.6, points);
 	ASSERT_FALSE(points.empty());
@@ -53,7 +53,7 @@ TEST_P(FrameProcessorTests, ReusesWorkspaceAcrossImagesAndThresholds)
 	EXPECT_TRUE(points.empty());
 
 	processor.Process(pixels.data() + Size, 103.6, points);
-	FrameProcessor fresh(Dim, Capacity, 0.0, Fit, Params.data());
+	FrameProcessor fresh(Dim, Capacity, 0.0, Fit, PARAMS.data());
 	FrameLocalizations expected;
 	fresh.Process(pixels.data() + Size, 103.6, expected);
 	ASSERT_FALSE(expected.empty());
@@ -75,7 +75,7 @@ TEST_P(FrameCapacityTests, LimitsAndSortsOutput)
 	Vec3I dim{};
 	LoadTiff3D((InputPath / "stack.tif").string().c_str(), pixels, dim);
 	const size_t Capacity = GetParam();
-	FrameProcessor processor({.x = dim.x, .y = dim.y}, Capacity, 0.0, 0, Params.data());
+	FrameProcessor processor({.x = dim.x, .y = dim.y}, Capacity, 0.0, 0, PARAMS.data());
 	FrameLocalizations points(Capacity + 1);
 	processor.Process(pixels.data(), 103.6, points);
 	ASSERT_EQ(points.size(), Capacity);

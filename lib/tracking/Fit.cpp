@@ -8,7 +8,6 @@
 #include <span>
 #include <vector>
 
-
 namespace palm_tracer::tracking {
 //-------------------------------------------------------------------------------------------------
 Fit::Fit(const fit_mode mode, const size_t fitLength) { SetMode(mode, fitLength); }
@@ -21,11 +20,10 @@ void Fit::SetMode(const fit_mode mode, const size_t fitLength)
 
 	SetFitLength(fitLength);
 
-	// Allocation des tableaux dépendant du nombre de paramètres, l'utilisation de Assign qui remet à 0 les éléments au lieu du resize qui ne met à 0 que les
-	// nouveaux.
+	// La configuration d'un modèle remet à zéro tous les coefficients, y compris les éléments réutilisés.
 	p_.assign(pSize_, 0.0);
-	alpha_.assign(pSize_, std::vector(pSize_ + 1, 0.0)); // Attention Alpha possede N lignes et N + 1 colonnes
-	alphaR_.assign(pSize_, std::vector(pSize_, 0.0));    // Attention Alpha possede N lignes et N + 1 colonnes
+	alpha_.assign(pSize_, std::vector(pSize_ + 1, 0.0)); // Matrice augmentée : une colonne de plus que de lignes.
+	alphaR_.assign(pSize_, std::vector(pSize_, 0.0));
 	beta_.assign(pSize_, 0.0);
 	pTry_.assign(pSize_, 0.0);
 }
@@ -69,7 +67,7 @@ double Fit::Compute(const std::vector<double>& input)
 		return -1;
 	}
 
-	for (size_t iteration = 0, k = 0; iteration < N_ITER && k < N_K; ++iteration) { // Main Loop
+	for (size_t iteration = 0, k = 0; iteration < N_ITER && k < N_K; ++iteration) {
 		if (errOld <= 0 || !std::isfinite(lambda)) { break; }
 		// Étape LM : construit alpha avec lambda, puis résout pour beta (δp)
 		computeAlpha(lambda);
@@ -116,7 +114,7 @@ double Fit::Compute(const std::vector<double>& input)
 			if (errOld / static_cast<double>(fitLength_) < EPSILON_ERR_STOP * errorScale * errorScale) { break; } // Si l'erreur est trop faible
 		}
 	}
-	const double Score = computeR2(p_); // Calculer le R2 sur les seuls lags valides avant de restaurer les buffers.
+	const double Score = computeR2(p_); // Calculer le R2 sur les seuls écarts retenus avant de restaurer les buffers.
 	if (fitLength_ != ConfiguredLength) { SetFitLength(ConfiguredLength); }
 	return Score;
 }
@@ -126,7 +124,7 @@ size_t Fit::getPSize() const
 {
 	switch (mode_) {
 		case fit_mode::linear: return 2;
-		case fit_mode::power: return 3;
+		case fit_mode::power:
 		case fit_mode::exponential: return 3;
 	}
 	return 0;
@@ -147,26 +145,15 @@ bool Fit::checkInputValidity(const std::vector<double>& input) const
 		return false;
 	}
 
-	// Cas particuliers
-	switch (mode_) {
-		case fit_mode::linear: { break; }
-		case fit_mode::power: {
-			// Si les deux premières valeurs sont négatives ou égales à 0.
-			if (input[0] <= 0 || input[1] <= 0) {
-				//std::cerr << "[Fit] The two first input must be strictly positive (" << input[0] << " and " << input[1] << ")." << std::endl;
-				return false;
-			}
-			break;
-		}
-		case fit_mode::exponential: { break; }
-	}
+	// L'amorçage du modèle puissance utilise le logarithme du rapport des deux premières valeurs.
+	if (mode_ == fit_mode::power && (input[0] <= 0 || input[1] <= 0)) { return false; }
 	return true;
 }
 
 //-------------------------------------------------------------------------------------------------
 void Fit::fillXY(const std::vector<double>& input)
 {
-	if (input.size() < fitLength_) { return; } // Déjà vérifier en amont
+	if (input.size() < fitLength_) { return; } // Taille vérifiée par l'appelant.
 	hasBlink_ = false;                         // (Re)Initialisation de la détection de scintillement.
 	std::ranges::fill(y_, 0.0);                // On initialise à 0, certaines cases peuvent ne pas être remplies.
 	size_t idx = 0;

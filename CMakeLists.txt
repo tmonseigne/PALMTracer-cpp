@@ -4,7 +4,7 @@ project(PALMTracer)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-if(APPLE)
+if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     option(PALMTRACER_STRICT_FP "Désactive certaines optimisations FP (fast-math/FMA-contract) pour réduire les écarts inter-OS." ON)
 else()
     option(PALMTRACER_STRICT_FP "Désactive certaines optimisations FP (fast-math/FMA-contract) pour réduire les écarts inter-OS." OFF)

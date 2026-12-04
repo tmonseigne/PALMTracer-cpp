@@ -1,6 +1,5 @@
 #include "TestUtils.hpp"
 #include "../CPU/TrackAnalysisAdapter.hpp"
-
 #include "tracking/TrackAnalysis.hpp"
 #include "tracking/Tracks.hpp"
 

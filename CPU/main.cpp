@@ -196,7 +196,19 @@ PT_API uint64_t PT_CALL BlinkingReconnection(const double* input, double* output
 
 //-------------------------------------------------------------------------------------------------
 /// <summary>Calcule et exporte le MSD, Instant D, Instant V et le tableau commun des fits.</summary>
-/// <remarks>Voir <c>AnalyzeTracks</c> pour le format et la capacité des quatre tampons.</remarks>
+/// <param name="input">Trajectoires au format à huit colonnes, avec les détections contiguës par trajectoire et ordonnées par plans strictement croissants.</param>
+/// <param name="outputMSD">Tampon du MSD en µm², une valeur par écart de plans à partir de 1.</param>
+/// <param name="outputInstantDiffusion">Tampon d'Instant D, en µm²/s.</param>
+/// <param name="outputInstantSpeed">Tampon d'Instant V, en µm/s.</param>
+/// <param name="outputFit">Tampon des fits avec une ligne par trajectoire.</param>
+/// <param name="nRow">Nombre de détections dans l'entrée.</param>
+/// <param name="is3D">Utilise le facteur de diffusion en trois dimensions. En 2D, Z doit être nul.</param>
+/// <param name="pixelSize">Échelle des coordonnées XY en µm par pixel. Z arrive déjà en µm.</param>
+/// <param name="timeStep">Pas de temps entre deux plans consécutifs, en secondes.</param>
+/// <param name="fitLength">Nombre d'écarts du fit initial et écart en plans entre les deux bornes des fenêtres instantanées.</param>
+/// <param name="lastToExclude">Nombre de grands écarts de plans retirés des fits globaux.</param>
+/// <returns><c>false</c> si un tampon de sortie est nul ou si l'entrée est nulle avec des détections annoncées, <c>true</c> sinon.</returns>
+/// <remarks>Le format et la capacité des tampons sont documentés dans <see cref="palm_tracer::cpu::AnalyzeTracks"/>.</remarks>
 PT_API bool PT_CALL TrackAnalysis(const double* input, double* outputMSD, double* outputInstantDiffusion, double* outputInstantSpeed, double* outputFit,
                                   const uint64_t nRow, const bool is3D, const double pixelSize, const double timeStep, const uint64_t fitLength,
                                   const uint64_t lastToExclude)
