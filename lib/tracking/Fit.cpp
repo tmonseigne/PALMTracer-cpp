@@ -8,34 +8,30 @@
 #include <span>
 #include <vector>
 
-
 namespace palm_tracer::tracking {
 //-------------------------------------------------------------------------------------------------
-Fit::Fit(const ComputesParams& p) { SetMode(p); }
+Fit::Fit(const fit_mode mode, const size_t fitLength) { SetMode(mode, fitLength); }
 
 //-------------------------------------------------------------------------------------------------
-void Fit::SetMode(const ComputesParams& p)
+void Fit::SetMode(const fit_mode mode, const size_t fitLength)
 {
-	mode_  = p.mode;
+	mode_  = mode;
 	pSize_ = getPSize();
 
-	// Parsing des paramètres de Fit (pour le moment non implémenté à par fitLength)...
-	// Récupération du Fit length et allocation des tableaux dépendant de la taille de la fenêtre
-	SetFitLength(p);
+	SetFitLength(fitLength);
 
-	// Allocation des tableaux dépendant du nombre de paramètres, l'utilisation de Assign qui remet à 0 les éléments au lieu du resize qui ne met à 0 que les
-	// nouveaux.
+	// La configuration d'un modèle remet à zéro tous les coefficients, y compris les éléments réutilisés.
 	p_.assign(pSize_, 0.0);
-	alpha_.assign(pSize_, std::vector(pSize_ + 1, 0.0)); // Attention Alpha possede N lignes et N + 1 colonnes
-	alphaR_.assign(pSize_, std::vector(pSize_, 0.0));    // Attention Alpha possede N lignes et N + 1 colonnes
+	alpha_.assign(pSize_, std::vector(pSize_ + 1, 0.0)); // Matrice augmentée : une colonne de plus que de lignes.
+	alphaR_.assign(pSize_, std::vector(pSize_, 0.0));
 	beta_.assign(pSize_, 0.0);
 	pTry_.assign(pSize_, 0.0);
 }
 
 //-------------------------------------------------------------------------------------------------
-void Fit::SetFitLength(const ComputesParams& p)
+void Fit::SetFitLength(const size_t fitLength)
 {
-	fitLength_ = p.fitLength;
+	fitLength_ = fitLength;
 	x_.assign(fitLength_, 0.0);
 	y_.assign(fitLength_, 0.0);
 	f_.assign(fitLength_, 0.0);
@@ -50,19 +46,28 @@ double Fit::Compute(const std::vector<double>& input)
 
 	// Initialisation
 	fillXY(input);
-	if (fitLength_ < 2) {
-		SetFitLength(ComputesParams{.fitLength = ConfiguredLength});
-		return -1; // Sécurité supplémentaire en cas de scintillement massif.
+	if (fitLength_ < (mode_ == fit_mode::exponential ? pSize_ : 2)) {
+		SetFitLength(ConfiguredLength);
+		return -1; // Trop peu d'écarts valides après retrait des trous.
+	}
+	double errorScale = 1.0;
+	if (mode_ == fit_mode::exponential) {
+		const auto MinMax = std::ranges::minmax_element(y_);
+		errorScale        = *MinMax.max - *MinMax.min;
+		if (errorScale == 0) {
+			if (fitLength_ != ConfiguredLength) { SetFitLength(ConfiguredLength); }
+			return -1; // Une série constante ne permet pas d'estimer tau.
+		}
 	}
 	initP();
 	double lambda = 0.001, lambdaOld = lambda, lambdaFactor = LAMBDA_FACTOR_HIGH,
 	       errOld = computeError(p_);
 	if (!std::isfinite(errOld)) {
-		if (fitLength_ != ConfiguredLength) { SetFitLength(ComputesParams{.fitLength = ConfiguredLength}); }
+		if (fitLength_ != ConfiguredLength) { SetFitLength(ConfiguredLength); }
 		return -1;
 	}
 
-	for (size_t iteration = 0, k = 0; iteration < N_ITER && k < N_K; ++iteration) { // Main Loop
+	for (size_t iteration = 0, k = 0; iteration < N_ITER && k < N_K; ++iteration) {
 		if (errOld <= 0 || !std::isfinite(lambda)) { break; }
 		// Étape LM : construit alpha avec lambda, puis résout pour beta (δp)
 		computeAlpha(lambda);
@@ -106,11 +111,11 @@ double Fit::Compute(const std::vector<double>& input)
 		for (size_t i = 0; i < pSize_; ++i) { m = std::max(m, std::abs(beta_[i]) / std::max(std::abs(p_[i]), 1e-12)); }
 		if (iteration >= 2) {                                                                                     // Si on est déjà à 2 itérations
 			if (m < EPSILON_STEP) { break; }                                                                      // Si le pas est trop faible
-			if (errOld / static_cast<double>(fitLength_) < EPSILON_ERR_STOP) { break; } // Si l'erreur est trop faible
+			if (errOld / static_cast<double>(fitLength_) < EPSILON_ERR_STOP * errorScale * errorScale) { break; } // Si l'erreur est trop faible
 		}
 	}
-	const double Score = computeR2(p_); // Calculer le R2 sur les seuls lags valides avant de restaurer les buffers.
-	if (fitLength_ != ConfiguredLength) { SetFitLength(ComputesParams{.fitLength = ConfiguredLength}); }
+	const double Score = computeR2(p_); // Calculer le R2 sur les seuls écarts retenus avant de restaurer les buffers.
+	if (fitLength_ != ConfiguredLength) { SetFitLength(ConfiguredLength); }
 	return Score;
 }
 
@@ -119,8 +124,8 @@ size_t Fit::getPSize() const
 {
 	switch (mode_) {
 		case fit_mode::linear: return 2;
-		case fit_mode::power: return 3;
-		case fit_mode::exponential: return 4;
+		case fit_mode::power:
+		case fit_mode::exponential: return 3;
 	}
 	return 0;
 }
@@ -140,26 +145,15 @@ bool Fit::checkInputValidity(const std::vector<double>& input) const
 		return false;
 	}
 
-	// Cas particuliers
-	switch (mode_) {
-		case fit_mode::linear: { break; }
-		case fit_mode::power: {
-			// Si les deux premières valeurs sont négatives ou égales à 0.
-			if (input[0] <= 0 || input[1] <= 0) {
-				//std::cerr << "[Fit] The two first input must be strictly positive (" << input[0] << " and " << input[1] << ")." << std::endl;
-				return false;
-			}
-			break;
-		}
-		case fit_mode::exponential: { break; }
-	}
+	// L'amorçage du modèle puissance utilise le logarithme du rapport des deux premières valeurs.
+	if (mode_ == fit_mode::power && (input[0] <= 0 || input[1] <= 0)) { return false; }
 	return true;
 }
 
 //-------------------------------------------------------------------------------------------------
 void Fit::fillXY(const std::vector<double>& input)
 {
-	if (input.size() < fitLength_) { return; } // Déjà vérifier en amont
+	if (input.size() < fitLength_) { return; } // Taille vérifiée par l'appelant.
 	hasBlink_ = false;                         // (Re)Initialisation de la détection de scintillement.
 	std::ranges::fill(y_, 0.0);                // On initialise à 0, certaines cases peuvent ne pas être remplies.
 	size_t idx = 0;
@@ -195,17 +189,14 @@ void Fit::initP()
 			p_[0] = std::log(y_[1] / y_[0]) / std::numbers::ln2;
 			break;
 		}
-		case fit_mode::exponential: {        // p = [X0, a, Tau, b]
-			p_[0]             = 0.0;         // x0
-			p_[1]             = y_.back();   // a (plateau)
-			p_[3]             = 0.0;         // b (valeur à x0)
-			const double Half = p_[1] / 2.0; // Estimation de la moitié.
-			if (y_[0] < p_[1]) {
-				size_t i = 0;
-				for (; i < fitLength_; ++i) { if (y_[i] >= Half) { break; } }
-				p_[2] = static_cast<double>(i) / std::numbers::ln2;
-			}
-			else { p_[2] = 1.0; }
+		case fit_mode::exponential: { // p = [A, tau, B]
+			const double Plateau = y_.back();
+			const double Tau     = std::max(1.0, x_.back() / 3.0);
+			// À trois tau, la montée est à 95 %. On prend le dernier MSD comme plateau de départ
+			// et on extrapole B de sorte que la courbe passe par le premier MSD observé.
+			p_[0] = Plateau;
+			p_[1] = Tau;
+			p_[2] = Plateau + ((y_.front() - Plateau) * std::exp(x_.front() / Tau));
 			break;
 		}
 	}
@@ -225,9 +216,12 @@ void Fit::base(const std::vector<double>& p)
 			for (size_t i = 0; i < fitLength_; ++i) { f_[i] = (A * std::pow(x_[i], Alpha)) + B; }
 			break;
 		}
-		case fit_mode::exponential: { // p = [X0, a, Tau, b],  f(x) = (b - a) * exp(-(x - x_0)/(tau)) + a
-			const double X0 = p[0], A = p[1], Tau = p[2], Factor = p[3] - A;
-			for (size_t i = 0; i < fitLength_; ++i) { f_[i] = (Factor * std::exp(-(x_[i] - X0) / Tau)) + A; }
+		case fit_mode::exponential: { // p = [A, tau, B]
+			const double Tau = p[1], B = p[2], Rise = p[0] - B;
+			for (size_t i = 0; i < fitLength_; ++i) {
+				// expm1 évite la perte de précision lorsque x/tau est proche de zéro.
+				f_[i] = B - (Rise * std::expm1(-x_[i] / Tau));
+			}
 			break;
 		}
 	}
@@ -255,14 +249,14 @@ void Fit::deriv()
 			}
 			break;
 		}
-		case fit_mode::exponential: { // p = [X0, a, Tau, b]
-			const double X0 = p_[0], C = p_[1], Tau = p_[2], Factor = p_[3] - C, D0 = Factor / Tau, D2 = Factor / (Tau * Tau);
+		case fit_mode::exponential: { // p = [A, tau, B]
+			const double Tau = p_[1], Offset = p_[2] - p_[0];
 			for (size_t i = 0; i < fitLength_; ++i) {
-				const double Exp = std::exp(-(x_[i] - X0) / Tau); // E = exp(-(x - X0)/Tau)  (si Tau==0, expression singulière : pas de garde)
-				df_[i][0]        = D0 * Exp;                      // ∂/∂X0
-				df_[i][1]        = 1 - Exp;                       // ∂/∂a
-				df_[i][2]        = D2 * (x_[i] - X0) * Exp;       // ∂/∂Tau
-				df_[i][3]        = Exp;                           // ∂/∂b
+				const double ScaledLag = x_[i] / Tau;
+				const double Decay     = std::exp(-ScaledLag);
+				df_[i][0]              = -std::expm1(-ScaledLag);                             // ∂f/∂A
+				df_[i][1]              = Decay == 0 ? 0 : Offset * (ScaledLag * Decay / Tau); // ∂f/∂tau
+				df_[i][2]              = Decay;                                               // ∂f/∂B
 			}
 			break;
 		}
@@ -352,6 +346,8 @@ void Fit::pivot(const size_t index)
 //-------------------------------------------------------------------------------------------------
 double Fit::computeError(const std::vector<double>& p)
 {
+	// Un pas de Levenberg–Marquardt avec un tau non physique est rejeté.
+	if (mode_ == fit_mode::exponential && (!(p[1] > 0) || !std::isfinite(p[1]))) { return std::numeric_limits<double>::infinity(); }
 	base(p);
 	double error = 0;
 	for (size_t i = 0; i < fitLength_; ++i) {

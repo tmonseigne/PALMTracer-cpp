@@ -75,10 +75,10 @@ void ExpectLocalizationsNear(const Table& actual, const Table& expected, const d
 	}
 }
 
-using LocalizationParams = std::tuple<size_t, bool>;
+using localization_params = std::tuple<size_t, bool>;
 
 /// <summary>Variantes indépendantes des cinq modes disposant de références CSV et du watershed.</summary>
-class PalmLocalizationTests : public testing::TestWithParam<LocalizationParams> { };
+class PalmLocalizationTests : public testing::TestWithParam<localization_params> { };
 
 /// <summary>Restaure le budget OpenMP après chaque scénario, même en cas d'échec d'assertion.</summary>
 struct ThreadBudget {
@@ -224,7 +224,7 @@ TEST_P(PalmLocalizationTests, Stack)
 
 INSTANTIATE_TEST_SUITE_P(, PalmLocalizationTests,
                            testing::Combine(testing::Values(size_t{0}, size_t{1}, size_t{2}, size_t{3}, size_t{4}), testing::Bool()),
-                           ([](const testing::TestParamInfo<LocalizationParams>& info) {
+                           ([](const testing::TestParamInfo<localization_params>& info) {
 	                           constexpr std::array Names{"NoFit", "GaussianXY", "GaussianSigma", "GaussianSigmaXY", "GaussianTheta"};
 	                           return std::string(Names[std::get<0>(info.param)]) + (std::get<1>(info.param) ? "WithWatershed" : "WithoutWatershed");
 	                           }));

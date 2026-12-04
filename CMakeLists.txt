@@ -4,7 +4,7 @@ project(PALMTracer)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-if(APPLE)
+if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     option(PALMTRACER_STRICT_FP "Désactive certaines optimisations FP (fast-math/FMA-contract) pour réduire les écarts inter-OS." ON)
 else()
     option(PALMTRACER_STRICT_FP "Désactive certaines optimisations FP (fast-math/FMA-contract) pour réduire les écarts inter-OS." OFF)
@@ -64,7 +64,7 @@ file(GLOB_RECURSE TESTS_FILES CONFIGURE_DEPENDS "Tests_CPU/*.cpp" "Tests_CPU/*.h
 list(FILTER TESTS_FILES EXCLUDE REGEX "_local\\.(cpp|hpp)$")
 
 # === CPU ===
-add_library(CPU SHARED CPU/main.cpp CPU/TrackAnalysis.cpp ${CPU_SRC} ${CPU_HDRS})
+add_library(CPU SHARED CPU/main.cpp CPU/TrackAnalysisAdapter.cpp ${CPU_SRC} ${CPU_HDRS})
 
 # === Gestion manuelle OpenMP cross-plateforme ===
 configure_openmp_for_target(CPU)
@@ -80,7 +80,7 @@ target_link_libraries(CPU PUBLIC FFTW3::fftw3)
 # === Google Test (test_cpu) ===
 enable_testing()
 
-add_executable(test_cpu CPU/TrackAnalysis.cpp ${TESTS_FILES} ${CPU_SRC} ${CPU_HDRS})
+add_executable(test_cpu CPU/TrackAnalysisAdapter.cpp ${TESTS_FILES} ${CPU_SRC} ${CPU_HDRS})
 
 # === Gestion manuelle OpenMP cross-plateforme ===
 configure_openmp_for_target(test_cpu)

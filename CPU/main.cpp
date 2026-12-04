@@ -1,14 +1,15 @@
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <mutex>
 #include <omp.h>
 
 #include "ExportAPI.hpp"
 #include "Palm.hpp"
-#include "TrackAnalysis.hpp"
+#include "TrackAnalysisAdapter.hpp"
 #include "fit/AstigFit.hpp"
 #include "localization/ATrous.hpp"
 #include "signal_processing/Alignment.hpp"
-#include "signal_processing/Matrix.hpp"
 #include "tracking/Reconnection.hpp"
 #include "tracking/Tracks.hpp"
 
@@ -49,13 +50,13 @@ PT_API void PT_CALL Alignment(const uint16_t* input, uint16_t* output, const uin
 {
 	std::call_once(omp_init_flag, InitOpenMP);
 
-	std::array<std::array<double, 10>, 2> f{};
+	std::array<std::array<double, 10>, 2> coefficients{};
 	uint64_t idx = 0;
-	for (uint64_t i = 0; i < 2; ++i) { for (uint64_t j = 0; j < 10; ++j, ++idx) { f[i][j] = factors[idx]; } }
+	for (uint64_t i = 0; i < 2; ++i) { for (uint64_t j = 0; j < 10; ++j, ++idx) { coefficients[i][j] = factors[idx]; } }
 
 	palm_tracer::Alignment align;
 	const palm_tracer::Vec3I Dim = {.x = width, .y = height, .z = planes};
-	align.Align(input, output, Dim, f, upsampling);
+	align.Align(input, output, Dim, coefficients, upsampling);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -194,47 +195,27 @@ PT_API uint64_t PT_CALL BlinkingReconnection(const double* input, double* output
 }
 
 //-------------------------------------------------------------------------------------------------
-/// <summary>Analyse les trajectoires (MSD, diffusion instantanée, fits).
-///
-/// Cette fonction charge un ensemble de trajectoires et, en fonction des drapeaux
-/// <paramref name="isMSD" />, <paramref name="isInd" /> et <paramref name="fitMode" />,
-/// calcule :
-/// <list type="bullet">
-/// <item><description>les MSD pour chaque trajectoire,</description></item>
-/// <item><description>les coefficients de diffusion instantanée,</description></item>
-/// <item><description>et/ou des métriques de fit (linéaire, puissance, exponentiel).</description></item>
-/// </list>
-/// Les résultats sont encodés sous forme de tableaux irréguliers (voir <c>palm_tracer::matrix::SendIrregularArray</c>).</summary>
-/// <param name="input">Pointeur vers le tableau d'entrée contenant les trajectoires, au format attendu par <c>Tracks::LoadTracks</c>.</param>
-/// <param name="outputMSD">Pointeur vers le tableau de sortie pour les MSD, si <paramref name="isMSD" /> est vrai.</param>
-/// <param name="outputInd">Pointeur vers le tableau de sortie pour les coefficients de diffusion instantanée, si <paramref name="isInd" /> est vrai.</param>
-/// <param name="outputFit">Pointeur vers le tableau de sortie pour les résultats des fits (selon <paramref name="fitMode" />).</param>
-/// <param name="nRow">Nombre de lignes dans le tableau d'entrée (nombre de points ou de trajectoires, selon la convention de <c>LoadTracks</c>).</param>
-/// <param name="isMSD">Si vrai, calcule et remplit <paramref name="outputMSD" /> avec les MSD de toutes les trajectoires.</param>
-/// <param name="isInd">Si vrai, calcule et remplit <paramref name="outputInd" /> avec les coefficients de diffusion instantanée pour chaque
-/// trajectoire.</param>
-/// <param name="is3D">Indique si les trajectoires sont 3D (<c>true</c>) ou 2D (<c>false</c>), ce qui affecte le calcul des métriques.</param>
-/// <param name="pixelSize">Taille d'un pixel en unités physiques (par exemple µm/pixel).</param>
-/// <param name="exposureTime">Temps d'exposition (ou intervalle temporel entre frames), en secondes.</param>
-/// <param name="fitMode">Mode de fit à appliquer :
-/// <list type="bullet">
-/// <item><description><c>0</c> : aucun fit n'est calculé,</description></item>
-/// <item><description><c>1</c> : fit linéaire,</description></item>
-/// <item><description><c>2</c> : fit de type puissance,</description></item>
-/// <item><description><c>3</c> : fit exponentiel.</description></item>
-/// </list></param>
-/// <param name="fitParams">Tableau de paramètres pour le fit. L'élément <c>fitParams[0]</c> doit contenir la longueur du fit (<c>fitLength</c>, nombre de
-/// points utilisés pour le fit).
-/// Les autres éléments peuvent être utilisés par des variantes futures.</param>
-/// <returns>Toujours <c>true</c> si l'exécution s'est terminée sans exception. En cas d'erreur interne, une exception C++ peut être levée et doit être gérée
-/// côté appelant .NET/Python.</returns>
-PT_API bool PT_CALL TrackAnalysis(const double* input, double* outputMSD, double* outputInd, double* outputFit, const uint64_t nRow,
-                                  const bool isMSD, const bool isInd, const bool is3D,
-                                  const double pixelSize, const double exposureTime, const uint64_t fitMode, const double* fitParams)
+/// <summary>Calcule et exporte le MSD, Instant D, Instant V et le tableau commun des fits.</summary>
+/// <param name="input">Trajectoires au format à huit colonnes, avec les détections contiguës par trajectoire et ordonnées par plans strictement croissants.</param>
+/// <param name="outputMSD">Tampon du MSD en µm², une valeur par écart de plans à partir de 1.</param>
+/// <param name="outputInstantDiffusion">Tampon d'Instant D, en µm²/s.</param>
+/// <param name="outputInstantSpeed">Tampon d'Instant V, en µm/s.</param>
+/// <param name="outputFit">Tampon des fits avec une ligne par trajectoire.</param>
+/// <param name="nRow">Nombre de détections dans l'entrée.</param>
+/// <param name="is3D">Utilise le facteur de diffusion en trois dimensions. En 2D, Z doit être nul.</param>
+/// <param name="pixelSize">Échelle des coordonnées XY en µm par pixel. Z arrive déjà en µm.</param>
+/// <param name="timeStep">Pas de temps entre deux plans consécutifs, en secondes.</param>
+/// <param name="fitLength">Nombre d'écarts du fit initial et écart en plans entre les deux bornes des fenêtres instantanées.</param>
+/// <param name="lastToExclude">Nombre de grands écarts de plans retirés des fits globaux.</param>
+/// <returns><c>false</c> si un tampon de sortie est nul ou si l'entrée est nulle avec des détections annoncées, <c>true</c> sinon.</returns>
+/// <remarks>Le format et la capacité des tampons sont documentés dans <see cref="palm_tracer::cpu::AnalyzeTracks"/>.</remarks>
+PT_API bool PT_CALL TrackAnalysis(const double* input, double* outputMSD, double* outputInstantDiffusion, double* outputInstantSpeed, double* outputFit,
+                                  const uint64_t nRow, const bool is3D, const double pixelSize, const double timeStep, const uint64_t fitLength,
+                                  const uint64_t lastToExclude)
 {
 	std::call_once(omp_init_flag, InitOpenMP);
-	return palm_tracer::cpu::AnalyzeTracks(input, outputMSD, outputInd, outputFit, nRow,
-	                                       isMSD, isInd, is3D, pixelSize, exposureTime, fitMode, fitParams);
+	return palm_tracer::cpu::AnalyzeTracks(input, outputMSD, outputInstantDiffusion, outputInstantSpeed, outputFit,
+	                                       nRow, is3D, pixelSize, timeStep, fitLength, lastToExclude);
 }
 
 
@@ -295,9 +276,9 @@ PT_API void PT_CALL Astigmatism3DCalibration(const double* input, double* output
 	std::call_once(omp_init_flag, InitOpenMP);
 
 	// conversion de l'entrée en vecteur de points 3D.
-	const auto N = static_cast<uint64_t>(size);
-	std::vector<palm_tracer::Vec3D> dataset(N);
-	for (uint64_t i = 0, id = 0; i < N; ++i) {
+	const auto Count = static_cast<uint64_t>(size);
+	std::vector<palm_tracer::Vec3D> dataset(Count);
+	for (uint64_t i = 0, id = 0; i < Count; ++i) {
 		dataset[i] = {.x = input[id], .y = input[id + 1], .z = input[id + 2]};
 		id += 3;
 	}
@@ -327,9 +308,9 @@ PT_API void PT_CALL Astigmatism3DEstimation(const double* input, double* output,
 	std::call_once(omp_init_flag, InitOpenMP);
 
 	// conversion de l'entrée en vecteur de points 2D.
-	const auto N = static_cast<uint64_t>(size);
-	std::vector<palm_tracer::Vec2D> datas(N);
-	for (uint64_t i = 0, id = 0; i < N; ++i) {
+	const auto Count = static_cast<uint64_t>(size);
+	std::vector<palm_tracer::Vec2D> datas(Count);
+	for (uint64_t i = 0, id = 0; i < Count; ++i) {
 		datas[i] = {.x = input[id], .y = input[id + 1]};
 		id += 2;
 	}
@@ -346,8 +327,8 @@ PT_API void PT_CALL Astigmatism3DEstimation(const double* input, double* output,
 	const std::vector<palm_tracer::Vec2D> Res = Fit.Estimate(Model, datas, ZLimit);
 
 	// Remplissage de la sortie
-	for (const auto& Z : Res) {
-		*output++ = Z.x;
-		*output++ = Z.y;
+	for (const auto& Estimate : Res) {
+		*output++ = Estimate.x;
+		*output++ = Estimate.y;
 	}
 }

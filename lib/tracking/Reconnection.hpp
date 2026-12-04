@@ -5,13 +5,25 @@
 /// \version 1.3.0.
 /// \date 21/10/2026.
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
+///
 ///-------------------------------------------------------------------------------------------------
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
+
 #include "TrackingPoint.hpp"
+
+namespace palm_tracer::tracking {
+/// <summary>Modes de croissance de la distance maximale de recherche lors de la reconnexion de trajectoires séparées par scintillement.</summary>
+enum class blinking_mode : uint8_t {
+	immobile,  ///< Distance maximale constante avec le temps (recherche dans un rayon fixe).
+	diffusive, ///< Distance maximale croissant en racine carrée du temps écoulé.
+	linear     ///< Distance maximale croissant linéairement avec le temps écoulé.
+};
+} // namespace palm_tracer::tracking
 
 namespace palm_tracer::tracking::reconnection {
 /// <summary>Segment cible et coût lexicographique d’une reconnexion admissible.</summary>
