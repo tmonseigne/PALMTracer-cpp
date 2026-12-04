@@ -79,7 +79,7 @@ double Model(const fit_mode mode, const std::vector<double>& p, const double x)
 	switch (mode) {
 		case fit_mode::linear: return (p[0] * x) + p[1];
 		case fit_mode::power: return (p[1] * std::pow(x, p[0])) + p[2];
-		case fit_mode::exponential: return p[2] + (p[0] - p[2]) * (1 - std::exp(-x / p[1]));
+		case fit_mode::exponential: return p[2] + ((p[0] - p[2]) * (1 - std::exp(-x / p[1])));
 	}
 	return 0;
 }

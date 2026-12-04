@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file BSpline3D.hpp
-/// <summary>Représentation et traitement d'un volume 3D par régularisation B-spline de degré quelconque.
-/// </summary>
+/// <summary>Représentation et traitement d'un volume 3D par régularisation B-spline de degré quelconque.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 17/07/2025.

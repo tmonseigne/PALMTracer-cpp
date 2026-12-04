@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file Matrix.hpp
-/// <summary>Fonctions utiles pour la manipulation des matrices et volumes 3D.
-/// </summary>
+/// <summary>Fonctions utiles pour la manipulation des matrices et volumes 3D.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 01/07/2025.
@@ -24,22 +23,19 @@ namespace palm_tracer::matrix {
 //==================== I/O ====================
 //=============================================
 
-/// <summary>Affiche le contenu d'un volume 3D (stocké en 1D) dans la console, plan par plan.
-/// Format lisible avec délimitation par lignes et colonnes.</summary>
+/// <summary>Affiche le contenu d'un volume 3D (stocké en 1D) dans la console, plan par plan. Format lisible avec délimitation par lignes et colonnes.</summary>
 /// <param name="data">Vecteur de données 1D (flattened) représentant un volume 3D.</param>
 /// <param name="dim">Dimensions du volume (x, y, z).</param>
 /// <remarks>Les valeurs sont affichées plan par plan avec une mise en forme tabulaire.</remarks>
 void PrintVolume(const std::vector<double>& data, const Vec3I& dim);
 
-/// <summary>Affiche le contenu d'une matrice 2D (stocké en 1D) dans la console.
-/// Format lisible avec délimitation par lignes et colonnes.</summary>
+/// <summary>Affiche le contenu d'une matrice 2D (stocké en 1D) dans la console. Format lisible avec délimitation par lignes et colonnes.</summary>
 /// <param name="data">Vecteur de données 1D (flattened) représentant une matrice 2D.</param>
 /// <param name="row">Nombre de lignes de la matrice.</param>
 /// <param name="col">Nombre de colonnes de la matrice.</param>
 void PrintMatrix(const std::vector<double>& data, size_t row, size_t col);
 
-/// <summary>Affiche le contenu d'une matrice 2D dans la console.
-/// Format lisible avec délimitation par lignes et colonnes.</summary>
+/// <summary>Affiche le contenu d'une matrice 2D dans la console. Format lisible avec délimitation par lignes et colonnes.</summary>
 /// <param name="data">Matrice 2D.</param>
 void PrintMatrix(const std::vector<std::vector<double>>& data);
 
@@ -234,9 +230,7 @@ void InverseLU(std::vector<double>& in, std::vector<double>& out, size_t n);
 /// <returns>Vecteur d'indices réfléchis de taille <c>k0</c>.</returns>
 std::vector<size_t> ReflectionIndices(size_t n, size_t k0);
 
-/// <summary>Génère un vecteur d'indices réfléchis (type miroir) pour le padding.
-/// Par exemple pour N = 5 et pad = 1 : retourne [1,0,1,2,3,4,3,2]
-/// </summary>
+/// <summary>Génère un vecteur d'indices réfléchis (type miroir) pour le padding. Par exemple pour N = 5 et pad = 1 : retourne [1,0,1,2,3,4,3,2]</summary>
 /// <param name="n">Taille de la dimension originale.</param>
 /// <param name="pad">Nombre d'éléments à ajouter de chaque côté.</param>
 /// <returns>Vecteur d'indices réfléchis de taille N + 2*pad.</returns>

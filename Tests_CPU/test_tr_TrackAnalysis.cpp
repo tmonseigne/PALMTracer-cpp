@@ -49,7 +49,7 @@ Table CollectSeries(const std::vector<analysis::TrackAnalysis::Result>& results,
 {
 	Table rows;
 	rows.reserve(results.size());
-	for (const auto& result : results) { rows.push_back(result.*series); }
+	for (const auto& Result : results) { rows.push_back(Result.*series); }
 	return rows;
 }
 
@@ -60,13 +60,13 @@ void ExpectFitNear(const std::vector<analysis::TrackAnalysis::Result>& results, 
                    const double relative)
 {
 	Table actual;
-	for (const auto& result : results) {
-		const auto& fit   = result.fits;
-		const auto& Model = fit.*model;
-		if (!fit.initial || !Model) { continue; }
-		const auto& Initial = *fit.initial;
-		std::vector<double> row{fit.length, fit.intensity, Initial[0], Initial[1], Initial[2]};
-		row.insert(row.end(), Model->begin(), Model->end());
+	for (const auto& Result : results) {
+		const auto& Fits     = Result.fits;
+		const auto& modelFit = Fits.*model;
+		if (!Fits.initial || !modelFit) { continue; }
+		const auto& Initial = *Fits.initial;
+		std::vector<double> row{Fits.length, Fits.intensity, Initial[0], Initial[1], Initial[2]};
+		row.insert(row.end(), modelFit->begin(), modelFit->end());
 		actual.push_back(std::move(row));
 	}
 	ExpectAnalysisNear(actual, expected, 1e-5, relative);
@@ -76,7 +76,7 @@ void ExpectFitNear(const std::vector<analysis::TrackAnalysis::Result>& results, 
 class TrackAnalysisDimensionTests : public testing::TestWithParam<bool> { };
 } // namespace
 
-/// <summary>Vérifie tous les lags et les valeurs manquantes de trajectoires discontinues.</summary>
+/// <summary>Vérifie le MSD à chaque écart de plans pour des trajectoires discontinues.</summary>
 TEST(TrackAnalysisTests, MSDWithGaps)
 {
 	const std::vector<double> InitialTracks = {
@@ -158,9 +158,9 @@ TEST(TrackAnalysisTests, InstantMetricsUsePlaneWindows)
 {
 	constexpr std::array<size_t, 5> Planes{10, 11, 12, 16, 20};
 	Track track;
-	for (const size_t plane : Planes) {
-		const Vec3D Position{.x = static_cast<double>(plane - 10), .y = 0, .z = 0};
-		track.points.emplace_back(plane, plane, Position, Position, 1, 1);
+	for (const size_t Plane : Planes) {
+		const Vec3D Position{.x = static_cast<double>(Plane - 10), .y = 0, .z = 0};
+		track.points.emplace_back(Plane, Plane, Position, Position, 1, 1);
 	}
 
 	const auto Result = analysis::TrackAnalysis(4, false, 0.5).Compute(track);
@@ -207,9 +207,9 @@ TEST(TrackAnalysisTests, ExcludesLargestLagsOnlyFromGlobalFits)
 {
 	constexpr std::array<size_t, 7> Planes{1, 2, 3, 4, 5, 6, 20};
 	Track track;
-	for (const size_t plane : Planes) {
-		const Vec3D Position{.x = static_cast<double>(plane - 1), .y = 0, .z = 0};
-		track.points.emplace_back(plane, plane, Position, Position, 1, 1);
+	for (const size_t Plane : Planes) {
+		const Vec3D Position{.x = static_cast<double>(Plane - 1), .y = 0, .z = 0};
+		track.points.emplace_back(Plane, Plane, Position, Position, 1, 1);
 	}
 
 	const auto Full    = analysis::TrackAnalysis(4, false, 1).Compute(track);
@@ -272,7 +272,7 @@ TEST(TrackAnalysisTests, RejectsExponentialWhenTauPrecedesFirstValidLag)
 	for (size_t i = 0; i < X.size(); ++i) {
 		const Vec3D Position{.x = X[i], .y = 0, .z = 0};
 		tracks[0].points.emplace_back(i + 1, i + 1, Position, Position, 1, 1);
-		tracks[1].points.emplace_back(i + 1, 2 * i + 1, Position, Position, 1, 1);
+		tracks[1].points.emplace_back(i + 1, (2 * i) + 1, Position, Position, 1, 1);
 	}
 	constexpr double TimeStep = 0.05;
 	const auto Results        = analysis::TrackAnalysis(4, false, TimeStep).Compute(tracks);

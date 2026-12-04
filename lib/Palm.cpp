@@ -21,7 +21,7 @@ namespace {
 /// <param name="frames">Localisations retenues par frame, dans l'ordre de la pile.</param>
 /// <param name="output">Tampon capable de contenir toutes les localisations fournies.</param>
 /// <returns>Nombre de doubles écrits au format historique.</returns>
-int assembleLocalizations(const std::vector<localization::FrameLocalizations>& frames, double* output)
+int AssembleLocalizations(const std::vector<localization::FrameLocalizations>& frames, double* output)
 {
 	// Copie par plan et attribution de l'identifiant global, du plan et de l'index local.
 	size_t count = 0, global = 1;
@@ -66,7 +66,7 @@ int Palm::Processing() const
 		for (int i = 0; i < static_cast<int>(dim_.z); ++i) { processor.Process(stack_ + (static_cast<size_t>(i) * size_), thresholdVal_, allPoints[i]); }
 	}
 
-	return assembleLocalizations(allPoints, points_);
+	return AssembleLocalizations(allPoints, points_);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -78,9 +78,9 @@ size_t Palm::FitLocalizations(const uint16_t* image, const double* positions, co
 
 	std::vector<size_t> localIndices(nPoints), planeCounts(dim.z, 0);
 	for (size_t i = 0; i < nPoints; ++i) {
-		const double* Position = positions + i * input::Count;
-		const double Plane     = Position[input::Plane];
-		localIndices[i]        = ++planeCounts[static_cast<size_t>(Plane) - 1];
+		const auto* const Position = positions + (i * input::Count);
+		const double Plane         = Position[input::Plane];
+		localIndices[i]            = ++planeCounts[static_cast<size_t>(Plane) - 1];
 	}
 
 	const Vec2I Dim{.x = dim.x, .y = dim.y};
@@ -92,12 +92,12 @@ size_t Palm::FitLocalizations(const uint16_t* image, const double* positions, co
 		std::unique_ptr<fit::Fitting> fitter;
 		#pragma omp for
 		for (int64_t i = 0; i < static_cast<int64_t>(nPoints); ++i) {
-			const auto Row         = static_cast<size_t>(i);
-			const double* Position = positions + Row * input::Count;
-			const auto Plane       = static_cast<size_t>(Position[input::Plane]) - 1;
+			const auto Row             = static_cast<size_t>(i);
+			const auto* const Position = positions + (Row * input::Count);
+			const auto Plane           = static_cast<size_t>(Position[input::Plane]) - 1;
 			if (Plane != previousPlane) {
-				const uint16_t* Image = image + Plane * dim.GetPlaneSize();
-				const auto Mode       = static_cast<fit::fit_mode>(fit);
+				const auto* const Image = image + (Plane * dim.GetPlaneSize());
+				const auto Mode         = static_cast<fit::fit_mode>(fit);
 				if (fit == 5) { fitter = std::make_unique<fit::SplineFit>(Mode, Image, Dim, nPoints, fitParams); }
 				else { fitter = std::make_unique<fit::GaussianFit>(Mode, Image, Dim, nPoints, fitParams); }
 				previousPlane = Plane;
@@ -112,7 +112,7 @@ size_t Palm::FitLocalizations(const uint16_t* image, const double* positions, co
 			point[col::Id]    = Position[input::Id];
 			point[col::Plane] = Position[input::Plane];
 			point[col::Index] = static_cast<double>(localIndices[Row]);
-			std::ranges::copy(point, output + Row * col::Count);
+			std::ranges::copy(point, output + (Row * col::Count));
 		}
 	}
 	return nPoints * col::Count;

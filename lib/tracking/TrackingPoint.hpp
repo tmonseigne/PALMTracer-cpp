@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file TrackingPoint.hpp
-/// <summary>Structures de travail pour les points, plages de plans et associations de trajectoires.
-/// </summary>
+/// <summary>Structures de travail pour les points, plages de plans et associations de trajectoires.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 28/05/2026.

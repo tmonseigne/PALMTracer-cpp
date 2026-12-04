@@ -5,6 +5,7 @@
 /// \version 1.3.0.
 /// \date 21/10/2026.
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
+///
 ///-------------------------------------------------------------------------------------------------
 #pragma once
 
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <utility>
 #include <vector>
+
 #include "TrackingPoint.hpp"
 
 namespace palm_tracer::tracking {

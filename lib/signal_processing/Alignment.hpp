@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file Alignment.hpp
-/// <summary>Classe pour l'alignement optique d'une pile d'images 3D avec déformation non linéaire.
-/// </summary>
+/// <summary>Classe pour l'alignement optique d'une pile d'images 3D avec déformation non linéaire.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 02/06/2025.

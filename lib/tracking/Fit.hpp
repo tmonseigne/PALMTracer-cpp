@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file Fit.hpp
-/// <summary>Classe d'ajustement non linéaire (Levenberg–Marquardt) pour séries 1D.
-/// </summary>
+/// <summary>Classe d'ajustement non linéaire (Levenberg–Marquardt) pour séries 1D.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 13/10/2025.
@@ -14,7 +13,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
-
 
 namespace palm_tracer::tracking {
 /// <summary>Mode du modèle d'ajustement pour l'analyse statistique des trajectoires.
@@ -70,8 +68,8 @@ public:
 	/// </remarks>
 	void SetFitLength(size_t fitLength);
 
-	/// <summary>Indique si un scintillement a été détecté.</summary>
-	/// <returns><c>True</c> si un scintillement a été détecté; sinon, <c>false</c>.</returns>
+	/// <summary>Indique si le dernier filtrage du MSD a détecté des écarts sans mesure.</summary>
+	/// <returns><c>true</c> si le dernier filtrage a retiré des écarts sans MSD, <c>false</c> sinon.</returns>
 	[[nodiscard]] bool HasBlink() const { return hasBlink_; }
 
 	/// <summary>Récupère les paramètres d'un fit.</summary>
@@ -82,11 +80,11 @@ public:
 	/// <param name="input">Série d'entrées (ex. MSD), de longueur supérieure ou égale à <see cref="fitLength_"/>.</param>
 	/// <returns>Corrélation de Pearson au carré entre observations et modèle final, entre 0 et 1 comme pour le fit gaussien.
 	/// Renvoie <c>-1</c> si l'entrée est invalide ou si le coût initial n'est pas fini.</returns>
-	/// <remarks>La SSE pilote l'acceptation des pas et la convergence ; le score n'est calculé qu'a la fin.
+	/// <remarks>La SSE pilote l'acceptation des pas et la convergence ; le score n'est calculé qu'à la fin.
 	/// La corrélation au carré ne pénalise pas un décalage ou un changement d'échelle du modèle et ne mesure pas une incertitude physique.
 	/// L'exponentielle exige au moins trois écarts valides et une série non constante. Son seuil de convergence est relatif à l'étendue du MSD.
-	/// Après retrait des lags manquants, restaure la longueur configurée et les buffers pour l'appel suivant,
-	/// y compris si moins de deux lags restent valides. Les paramètres ajustes et <see cref="HasBlink"/> sont conservés.</remarks>
+	/// Après retrait des écarts sans MSD, la longueur configurée et les tampons sont rétablis pour l'appel suivant.
+	/// Cette restauration conserve les paramètres et l'indicateur <see cref="HasBlink"/>.</remarks>
 	double Compute(const std::vector<double>& input);
 
 protected:
@@ -125,31 +123,23 @@ protected:
 	/// <remarks>En cas de  <see cref="mode_"/> non reconnu, retourne <c>0</c> (à éviter en pratique).</remarks>
 	[[nodiscard]] size_t getPSize() const;
 
-	/// <summary>Vérifie la validité minimale de l'entrée <paramref name="input"/> vis-à-vis du <c>fit_mode</c> et de <see cref="fitLength_"/>.\n
-	/// L'écriture d'un diagnostic sur <c>std::cerr</c> en cas d'échec est commenté, car trop bruyante sur la sortie.</summary>
+	/// <summary>Vérifie la longueur de l'entrée et les conditions propres au modèle.</summary>
 	/// <param name="input">Série d'observations (ex. MSD). Seuls les <see cref="fitLength_"/> premiers éléments sont requis.</param>
 	/// <returns><c>true</c> si l'entrée est compatible ; <c>false</c> sinon.</returns>
 	/// <remarks>
 	/// Conditions vérifiées :\n
 	/// - <see cref="fitLength_"/> \f$\ge\f$ 2.\n
 	/// - <c>input.size()</c> \f$\ge\f$ <see cref="fitLength_"/>.\n
-	/// - <b>Power</b> : \f$\text{input}_0 \ge 0\f$ et \f$\text{input}_1 \ge 0\f$ (pour \f$\log\big(\frac{\mathrm{MSD}(1)}{\mathrm{MSD}(0)}\big)\f$).\n
+	/// - <b>Puissance</b> : les deux premières valeurs doivent être strictement positives pour amorcer l'exposant par \f$\log_2(y_1/y_0)\f$.\n
 	/// - <b>Linear</b>, <b>Exponential</b> : pas d'exigence spécifique supplémentaire ici.\n
 	/// <b>Note</b> : cette fonction ne vérifie pas la finitude (<c>NaN/Inf</c>) ni d'autres contraintes.
 	/// </remarks>
 	[[nodiscard]] bool checkInputValidity(const std::vector<double>& input) const;
 
-	/// <summary>Remplit <see cref="x_"/> et <see cref="y_"/> à partir de l'<paramref name="input"/>  (ex. MSD) en conservant les valeurs strictement
-	/// supérieures à <c>-1</c>.\n
-	/// Et en « tassant » <see cref="y_"/> (et implicitement <see cref="x_"/>) pour supprimer les trous (blinking).</summary>
-	/// <param name="input">Série d'entrées de longueur supérieure ou égale à <see cref="fitLength_"/>. Les valeurs supérieures à <c>-1</c> sont considérées
-	/// valides.</param>
-	/// <remarks>
-	/// - Pour <c>i=0 .. fitLength_ - 1</c> : \f$X[i] \leftarrow i+1\f$ ; si \f$input[i] > -1\f$ alors \f$Y[write] \leftarrow input[i]\f$, sinon l'élément est
-	/// sauté.\n
-	/// - Met à jour <c>nY_ = fitLength_ - (nombre de sauts)</c>.\n
-	/// - Complexité : \f$\mathcal{O}(\text{fit}_{Length})\f$.
-	/// </remarks>
+	/// <summary>Écarte les valeurs négatives et conserve les abscisses d'origine des valeurs retenues.</summary>
+	/// <param name="input">Série d'observations (ex. MSD). Seuls les <see cref="fitLength_"/> premiers éléments sont requis.</param>
+	/// <remarks>Pour une valeur conservée à l'indice \f$i\f$, l'abscisse vaut \f$i+1\f$.
+	/// Si des valeurs sont écartées, les tampons sont réduits au nombre de valeurs conservées et <see cref="hasBlink_"/> est activé.</remarks>
 	void fillXY(const std::vector<double>& input);
 
 	/// <summary>Initialise le vecteur de paramètres <see cref="p_"/> en fonction du <c>fit_mode</c> courant (heuristiques d'amorçage).</summary>
@@ -168,7 +158,7 @@ protected:
 	/// </param>
 	/// <remarks>
 	/// - La taille de sortie est <c>f_.size() == x_.size()</c>.
-	/// - Si <c>coeffs</c> ne contient pas assez d'éléments pour le mode choisi, la fonction n'écrit rien et retourne immédiatement.
+	/// - Le vecteur <paramref name="p"/> doit contenir les paramètres du modèle courant.
 	/// - <b>Power</b> : pour \f$x<0\f$ et un exposant non entier, <c>std::pow</c> peut retourner <c>NaN</c> (comportement identique à C++ standard).
 	/// - <b>Exponential</b> : le calcul du coût rejette les paramètres dont \f$\tau\f$ est non fini ou non strictement positif.
 	/// </remarks>
@@ -181,7 +171,7 @@ protected:
 	/// - <b>Linear</b> : \f$f(x)=a\times x + b,\quad p=[a, b]\f$.\n
 	///   \f[\frac{\partial f}{\partial a} = x,\quad\frac{\partial f}{\partial b} = 1\f]\n
 	/// - <b>Power</b> : \f$f(x)=a \times x^{\alpha}+b,\quad p=[\alpha, a, b]\f$\n
-	/// \f[\frac{\partial f}{\partial p} = a \times \ln(x) \times x^{\alpha},\quad \frac{\partial f}{\partial a} = x^{\alpha},\quad \frac{\partial f}{\partial
+	/// \f[\frac{\partial f}{\partial \alpha} = a \times \ln(x) \times x^{\alpha},\quad \frac{\partial f}{\partial a} = x^{\alpha},\quad \frac{\partial f}{\partial
 	/// b} = 1\f]\n
 	///   Pour \f$x \le 0\f$ et \f$p\f$ non entier, <c>std::pow</c> peut produire <c>NaN</c>.\n
 	/// - <b>Exponential</b> : \f$f(x)=B+(A-B)(1-\exp(-x/\tau)),\quad p=[A, \tau, B]\f$.
@@ -236,7 +226,7 @@ protected:
 	/// <returns>Score entre 0 et 1 ; 0 si l'une des séries est constante ou la corrélation non finie.</returns>
 	/// <remarks>
 	/// - Un score de 1 indique une relation affine parfaite, y compris de pente négative ; ce n'est pas une SSE normalisée.
-	/// - Le score ne dépend que des lags valides de la trajectoire courante, jamais des autres trajectoires.
+	/// - Le score ne dépend que des écarts avec un MSD disponible de la trajectoire courante, jamais des autres trajectoires.
 	/// - Si <see cref="y_"/> est vide, la fonction renvoie <c>NaN</c>.
 	/// - <see cref="y_"/> et <see cref="f_"/> doivent avoir la même taille après l'appel à <c><see cref="base"/>(p)</c>.
 	/// </remarks>

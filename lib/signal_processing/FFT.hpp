@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file FFT.hpp
-/// <summary>Utilitaires pour FFT 3D via FFTW3 : calcul direct et inverse, produit de Fourier croisé.
-/// </summary>
+/// <summary>Utilitaires pour FFT 3D via FFTW3 : calcul direct et inverse, produit de Fourier croisé.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 02/07/2025.

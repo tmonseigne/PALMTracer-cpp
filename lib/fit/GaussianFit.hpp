@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file GaussianFit.hpp
-/// <summary>Classe d'ajustement gaussien (2D et 3D) par Levenberg–Marquardt sur ROI.
-/// </summary>
+/// <summary>Classe d'ajustement gaussien (2D et 3D) par Levenberg–Marquardt sur ROI.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 26/03/2025.

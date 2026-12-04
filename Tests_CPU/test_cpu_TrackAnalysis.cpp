@@ -1,6 +1,5 @@
 #include "TestUtils.hpp"
 #include "../CPU/TrackAnalysisAdapter.hpp"
-
 #include "tracking/TrackAnalysis.hpp"
 #include "tracking/Tracks.hpp"
 
@@ -20,7 +19,7 @@ Table Decode(const std::span<const double> buffer)
 	while (offset < buffer.size() && buffer[offset] >= 0) {
 		const auto Length = static_cast<size_t>(buffer[offset++]);
 		if (Length > buffer.size() - offset) {
-			ADD_FAILURE() << "Ligne irrégulière hors tampon";
+			ADD_FAILURE() << "Variable-length row exceeds the buffer";
 			return {};
 		}
 		result.emplace_back(buffer.begin() + static_cast<ptrdiff_t>(offset), buffer.begin() + static_cast<ptrdiff_t>(offset + Length));
@@ -44,9 +43,9 @@ TEST(TrackAnalysisAdapterTests, WritesFourOutputsWithPlaneWindows)
 		1.0, 3.0, 3.0, 2.0, 0.0, 0.0, 1.0, 1.0,
 		1.0, 6.0, 4.0, 5.0, 0.0, 0.0, 1.0, 1.0,
 	};
-	std::array<double, 10> msd;
-	std::array<double, 8> instant, speed;
-	std::array<double, 22> fits;
+	std::array<double, 10> msd{};
+	std::array<double, 8> instant{}, speed{};
+	std::array<double, 22> fits{};
 	msd.fill(GUARD);
 	instant.fill(GUARD);
 	speed.fill(GUARD);
@@ -64,9 +63,9 @@ TEST(TrackAnalysisAdapterTests, WritesFourOutputsWithPlaneWindows)
 	EXPECT_EQ(Fits.front()[1], 6);
 	EXPECT_NEAR(Fits.front()[3], 1, 1e-5);
 	EXPECT_EQ(std::vector<double>(Fits.front().begin() + 6, Fits.front().end()), std::vector<double>(12, -1));
-	for (const auto& buffer : {std::span<double>(msd), std::span<double>(instant), std::span<double>(speed), std::span<double>(fits)}) {
-		EXPECT_DOUBLE_EQ(buffer.front(), GUARD);
-		EXPECT_DOUBLE_EQ(buffer.back(), GUARD);
+	for (const auto& Buffer : {std::span<double>(msd), std::span<double>(instant), std::span<double>(speed), std::span<double>(fits)}) {
+		EXPECT_DOUBLE_EQ(Buffer.front(), GUARD);
+		EXPECT_DOUBLE_EQ(Buffer.back(), GUARD);
 	}
 }
 
@@ -80,8 +79,8 @@ TEST_P(CombinedFitRowsTests, WritesCombinedFitRows)
 	const auto [FitLength, LastToExclude] = GetParam();
 
 	constexpr size_t ColumnCount = 18;
-	constexpr size_t Capacity    = 2 * (1 + ColumnCount) + 1;
-	std::array<double, Capacity + 2> output;
+	constexpr size_t Capacity    = (2 * (1 + ColumnCount)) + 1;
+	std::array<double, Capacity + 2> output{};
 	output.fill(GUARD);
 	std::array<double, 8> msd{};
 	std::array<double, 5> instant{}, speed{};

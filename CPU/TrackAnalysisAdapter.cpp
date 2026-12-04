@@ -5,6 +5,7 @@
 /// \version 1.3.0.
 /// \date 21/10/2026.
 /// \copyright <a href="https://choosealicense.com/licenses/agpl-3.0/">GNU Affero General Public License v3.0</a>.
+///
 ///-------------------------------------------------------------------------------------------------
 #include "TrackAnalysisAdapter.hpp"
 
@@ -18,9 +19,12 @@
 
 namespace palm_tracer::cpu {
 namespace {
-using FitResults = palm_tracer::tracking::analysis::TrackAnalysis::FitResults;
+using fit_results = palm_tracer::tracking::analysis::TrackAnalysis::FitResults;
 
-/// <summary>Écrit une ligne irrégulière avec son identifiant et ses mesures.</summary>
+/// <summary>Écrit une ligne de mesures de longueur variable.</summary>
+/// <param name="output">Curseur avancé derrière la ligne écrite.</param>
+/// <param name="id">Identifiant de la trajectoire.</param>
+/// <param name="values">Mesures de la trajectoire.</param>
 void WriteAnalysisRow(double*& output, const size_t id, const std::span<const double> values)
 {
 	// Le format DLL compte l'identifiant dans la longueur et termine le tableau par -1.
@@ -29,7 +33,10 @@ void WriteAnalysisRow(double*& output, const size_t id, const std::span<const do
 	output    = std::ranges::copy(values, output).out;
 }
 
-/// <summary>Écrit un bloc de fit ou les sentinelles correspondant à un ajustement indisponible.</summary>
+/// <summary>Écrit un bloc d'ajustement, rempli de <c>-1</c> si le bloc est absent.</summary>
+/// <typeparam name="N">Nombre de valeurs du bloc.</typeparam>
+/// <param name="output">Curseur avancé de <c>N</c> valeurs.</param>
+/// <param name="fit">Bloc qui contient les métriques lorsqu'il est disponible.</param>
 template <size_t N>
 void WriteFitBlock(double*& output, const std::optional<std::array<double, N>>& fit)
 {
@@ -37,8 +44,11 @@ void WriteFitBlock(double*& output, const std::optional<std::array<double, N>>& 
 	else { output = std::fill_n(output, N, -1.0); }
 }
 
-/// <summary>Écrit une ligne de fits dans l'ordre initial, linéaire, puissance, exponentiel.</summary>
-void WriteFitRow(double*& output, const size_t id, const FitResults& fits)
+/// <summary>Écrit les métadonnées et les blocs initial, linéaire, puissance et exponentiel.</summary>
+/// <param name="output">Curseur avancé derrière la ligne écrite.</param>
+/// <param name="id">Identifiant de la trajectoire.</param>
+/// <param name="fits">Métadonnées et résultats d'ajustement de la trajectoire.</param>
+void WriteFitRow(double*& output, const size_t id, const fit_results& fits)
 {
 	constexpr double ColumnCount = 3 + 3 + 3 + 4 + 5; // Identifiant, longueur, intensité, puis quatre blocs de fit.
 	*output++                    = ColumnCount;

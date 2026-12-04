@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file ATrous.hpp
-/// <summary>Classe pour la décomposition en ondelettes 2D selon l'algorithme "à trous".
-/// </summary>
+/// <summary>Classe pour la décomposition en ondelettes 2D selon l'algorithme "à trous".</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 26/03/2025.
