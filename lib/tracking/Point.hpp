@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file Point.hpp
-/// <summary>Définition de la classe <see cref="Point"/> représentant un élément d'une trajectoire.
-/// </summary>
+/// <summary>Définition de la classe <see cref="Point"/> représentant un élément d'une trajectoire.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 30/09/2025.

@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file SplineFit.hpp
-/// <summary>Classe d'ajustement par spline.
-/// </summary>
+/// <summary>Classe d'ajustement par spline.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 04/06/2025.

@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file Spline.hpp
-/// <summary>Classe de calibration de spline pour PSF 3D à partir d'un stack d'acquisition.
-/// </summary>
+/// <summary>Classe de calibration de spline pour PSF 3D à partir d'un stack d'acquisition.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 02/07/2025.

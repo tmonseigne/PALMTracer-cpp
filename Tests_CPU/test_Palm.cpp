@@ -75,10 +75,10 @@ void ExpectLocalizationsNear(const Table& actual, const Table& expected, const d
 	}
 }
 
-using LocalizationParams = std::tuple<size_t, bool>;
+using localization_params = std::tuple<size_t, bool>;
 
 /// <summary>Variantes indépendantes des cinq modes disposant de références CSV et du watershed.</summary>
-class PalmLocalizationTests : public testing::TestWithParam<LocalizationParams> { };
+class PalmLocalizationTests : public testing::TestWithParam<localization_params> { };
 
 /// <summary>Restaure le budget OpenMP après chaque scénario, même en cas d'échec d'assertion.</summary>
 struct ThreadBudget {
@@ -224,7 +224,7 @@ TEST_P(PalmLocalizationTests, Stack)
 
 INSTANTIATE_TEST_SUITE_P(, PalmLocalizationTests,
                            testing::Combine(testing::Values(size_t{0}, size_t{1}, size_t{2}, size_t{3}, size_t{4}), testing::Bool()),
-                           ([](const testing::TestParamInfo<LocalizationParams>& info) {
+                           ([](const testing::TestParamInfo<localization_params>& info) {
 	                           constexpr std::array Names{"NoFit", "GaussianXY", "GaussianSigma", "GaussianSigmaXY", "GaussianTheta"};
 	                           return std::string(Names[std::get<0>(info.param)]) + (std::get<1>(info.param) ? "WithWatershed" : "WithoutWatershed");
 	                           }));
@@ -252,26 +252,28 @@ TEST(PalmTests, FittingMatchesLocalization)
 	const Stack Input("stack.tif");
 	constexpr std::array Params{7.0, 1.0, 2.0, 0.0};
 	const auto Detected = Localize(Input.pixels.data(), Input.dim, 0, true);
-	auto expected = Localize(Input.pixels.data(), Input.dim, 2, true);
+	auto expected       = Localize(Input.pixels.data(), Input.dim, 2, true);
 	ASSERT_FALSE(Detected.empty());
 	std::vector<double> positions;
 	for (const auto& Row : Detected) {
-		positions.insert(positions.end(), {2 * Row[localization_columns::Id], Row[localization_columns::Plane],
-		                                  Row[localization_columns::X], Row[localization_columns::Y],
-		                                  Row[localization_columns::SegIntensity], Row[localization_columns::Surface]});
+		positions.insert(positions.end(), {
+			                 2 * Row[localization_columns::Id], Row[localization_columns::Plane],
+			                 Row[localization_columns::X], Row[localization_columns::Y],
+			                 Row[localization_columns::SegIntensity], Row[localization_columns::Surface]
+		                 });
 	}
 	std::vector<double> output(Detected.size() * localization_columns::Count);
 	ASSERT_EQ(Palm::FitLocalizations(Input.pixels.data(), positions.data(), Detected.size(), output.data(), output.size(),
-	                                 Input.dim, 2, Params.data()), output.size());
+		          Input.dim, 2, Params.data()), output.size());
 	Table actual;
 	for (size_t i = 0; i < Detected.size(); ++i) {
 		const auto Begin = output.begin() + static_cast<ptrdiff_t>(i * localization_columns::Count);
 		actual.emplace_back(Begin, Begin + localization_columns::Count);
-		EXPECT_DOUBLE_EQ(actual.back()[localization_columns::Id], positions[i * fitting_input_columns::Count + fitting_input_columns::Id]);
+		EXPECT_DOUBLE_EQ(actual.back()[localization_columns::Id], positions[(i * fitting_input_columns::Count) + fitting_input_columns::Id]);
 	}
 	// Les identifiants sont vérifiés séparément ; le tri avant ou après fit peut modifier les indices.
-	for (auto& Row : actual) { Row[localization_columns::Id] = Row[localization_columns::Index] = 0; }
-	for (auto& Row : expected) { Row[localization_columns::Id] = Row[localization_columns::Index] = 0; }
+	for (auto& row : actual) { row[localization_columns::Id] = row[localization_columns::Index] = 0; }
+	for (auto& row : expected) { row[localization_columns::Id] = row[localization_columns::Index] = 0; }
 	ExpectLocalizationsNear(actual, expected, 1e-8);
 }
 #pragma endregion Ajustement de positions

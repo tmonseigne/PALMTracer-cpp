@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file Structs.hpp
-/// <summary>Fichier de structures nécessaire aux algorithmes.
-/// </summary>
+/// <summary>Fichier de structures nécessaire aux algorithmes.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 01/07/2025.

@@ -104,7 +104,7 @@ public:
 	/// Une ROI débordant de l'image conserve les coordonnées initiales et reçoit les sentinelles habituelles d'échec du fit.
 	/// La validité des positions, des dimensions, des tampons et des paramètres du modèle est à la charge de l'appelant.</remarks>
 	[[nodiscard]] static size_t FitLocalizations(const uint16_t* image, const double* positions, size_t nPoints,
-	                                           double* output, size_t outputSize, const Vec3I& dim, size_t fit, const double* fitParams);
+	                                             double* output, size_t outputSize, const Vec3I& dim, size_t fit, const double* fitParams);
 
 	/// <summary>Calcule automatiquement un seuil adapté à l'image en fonction des localisations détectées.
 	///

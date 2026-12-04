@@ -9,10 +9,13 @@
 
 namespace palm_tracer::localization {
 namespace {
-constexpr std::array Params{7.0, 1.0, 2.0, 0.0}; ///< Paramètres communs des ajustements.
+constexpr std::array PARAMS{7.0, 1.0, 2.0, 0.0}; ///< Paramètres communs des ajustements.
 
 /// <summary>Réutilisation du processeur sans ajustement et avec ajustement complet.</summary>
 class FrameProcessorTests : public testing::TestWithParam<size_t> { };
+
+/// <summary>Capacités indépendantes du tampon de localisations d'une image.</summary>
+class FrameCapacityTests : public testing::TestWithParam<size_t> { };
 
 /// <summary>Compare toutes les colonnes de résultats obtenus après réutilisation.</summary>
 void ExpectLocalizationsEqual(const FrameLocalizations& actual, const FrameLocalizations& expected)
@@ -40,7 +43,7 @@ TEST_P(FrameProcessorTests, ReusesWorkspaceAcrossImagesAndThresholds)
 	const auto Size = dim.GetPlaneSize();
 	const std::vector<uint16_t> Black(Size, 0);
 	const size_t Capacity = Size;
-	FrameProcessor processor(Dim, Capacity, 0.0, Fit, Params.data());
+	FrameProcessor processor(Dim, Capacity, 0.0, Fit, PARAMS.data());
 	FrameLocalizations points;
 	processor.Process(pixels.data(), 103.6, points);
 	ASSERT_FALSE(points.empty());
@@ -50,7 +53,7 @@ TEST_P(FrameProcessorTests, ReusesWorkspaceAcrossImagesAndThresholds)
 	EXPECT_TRUE(points.empty());
 
 	processor.Process(pixels.data() + Size, 103.6, points);
-	FrameProcessor fresh(Dim, Capacity, 0.0, Fit, Params.data());
+	FrameProcessor fresh(Dim, Capacity, 0.0, Fit, PARAMS.data());
 	FrameLocalizations expected;
 	fresh.Process(pixels.data() + Size, 103.6, expected);
 	ASSERT_FALSE(expected.empty());
@@ -63,10 +66,7 @@ TEST_P(FrameProcessorTests, ReusesWorkspaceAcrossImagesAndThresholds)
 }
 
 INSTANTIATE_TEST_SUITE_P(, FrameProcessorTests, testing::Values(size_t{0}, size_t{4}),
-                         [](const testing::TestParamInfo<size_t>& info) { return info.param == 0 ? "NoFit" : "GaussianTheta"; });
-
-/// <summary>Capacités indépendantes du tampon de localisations d'une image.</summary>
-class FrameCapacityTests : public testing::TestWithParam<size_t> { };
+                           [](const testing::TestParamInfo<size_t>& info) { return info.param == 0 ? "NoFit" : "GaussianTheta"; });
 
 /// <summary>Limite la sortie, remplace les valeurs antérieures et conserve le tri Y/X.</summary>
 TEST_P(FrameCapacityTests, LimitsAndSortsOutput)
@@ -75,7 +75,7 @@ TEST_P(FrameCapacityTests, LimitsAndSortsOutput)
 	Vec3I dim{};
 	LoadTiff3D((InputPath / "stack.tif").string().c_str(), pixels, dim);
 	const size_t Capacity = GetParam();
-	FrameProcessor processor({.x = dim.x, .y = dim.y}, Capacity, 0.0, 0, Params.data());
+	FrameProcessor processor({.x = dim.x, .y = dim.y}, Capacity, 0.0, 0, PARAMS.data());
 	FrameLocalizations points(Capacity + 1);
 	processor.Process(pixels.data(), 103.6, points);
 	ASSERT_EQ(points.size(), Capacity);

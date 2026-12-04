@@ -49,14 +49,15 @@
     <ClCompile Include="..\lib\signal_processing\BSpline3D.cpp">
       <Filter>lib</Filter>
     </ClCompile>
+    <ClCompile Include="test_tr_TrackAnalysis.cpp" />
     <ClCompile Include="test_tr_Tracks.cpp" />
     <ClCompile Include="..\lib\tracking\Reconnection.cpp">
       <Filter>lib</Filter>
     </ClCompile>
-    <ClCompile Include="..\lib\tracking\Analysis.cpp">
+    <ClCompile Include="..\lib\tracking\TrackAnalysis.cpp">
       <Filter>lib</Filter>
     </ClCompile>
-    <ClCompile Include="..\CPU\TrackAnalysis.cpp" />
+    <ClCompile Include="..\CPU\TrackAnalysisAdapter.cpp" />
     <ClCompile Include="..\lib\tracking\Tracks.cpp">
       <Filter>lib</Filter>
     </ClCompile>
@@ -145,17 +146,14 @@
     <ClInclude Include="..\lib\tracking\Reconnection.hpp">
       <Filter>lib</Filter>
     </ClInclude>
-    <ClInclude Include="..\lib\tracking\Analysis.hpp">
+    <ClInclude Include="..\lib\tracking\TrackAnalysis.hpp">
       <Filter>lib</Filter>
     </ClInclude>
-    <ClInclude Include="..\CPU\TrackAnalysis.hpp" />
+    <ClInclude Include="..\CPU\TrackAnalysisAdapter.hpp" />
     <ClInclude Include="..\lib\tracking\Tracks.hpp">
       <Filter>lib</Filter>
     </ClInclude>
     <ClInclude Include="..\lib\tracking\Fit.hpp">
-      <Filter>lib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\tracking\ComputesParams.hpp">
       <Filter>lib</Filter>
     </ClInclude>
     <ClInclude Include="..\lib\fit\AstigFit.hpp">

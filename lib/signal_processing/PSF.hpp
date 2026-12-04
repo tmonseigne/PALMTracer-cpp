@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file PSF.hpp
-/// <summary>Fonctions utiles pour le calcul des PSF.
-/// </summary>
+/// <summary>Fonctions utiles pour le calcul des PSF.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 01/07/2025.

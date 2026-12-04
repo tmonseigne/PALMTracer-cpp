@@ -1,8 +1,7 @@
 ///-------------------------------------------------------------------------------------------------
 ///
 /// \file Interpolation.hpp
-/// <summary>Outils d'interpolation 3D : zoom, décalage et estimation de shift subpixel.
-/// </summary>
+/// <summary>Outils d'interpolation 3D : zoom, décalage et estimation de shift subpixel.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 02/07/2025.
@@ -84,9 +83,7 @@ public:
 	/// <returns>Vecteur (x, y, z) de décalage local subvoxel.</returns>
 	static Vec3D SubpixelMax(const std::vector<double>& volume, const Vec3I& dim, const Vec3D& pos, double delta = 0.05, double w = 1.0);
 
-	/// <summary>Réalise un suréchantillonnage isotrope par un facteur flottant.
-	/// Équivalent à interp3(..., 'method') avec Xq = 1:1/factor:N.
-	/// </summary>
+	/// <summary>Réalise un suréchantillonnage isotrope par un facteur flottant. Équivalent à interp3(..., 'method') avec Xq = 1:1/factor:N.</summary>
 	/// <param name="volume">Vecteur linéarisé représentant un volume 3D en mémoire ligne-colonne-plan (X-Y-Z).</param>
 	/// <param name="dim">Dimensions du volume source (width=X, height=Y, depth=Z).</param>
 	/// <param name="factor">Facteur d'agrandissement (> 1.0), ex: 3.0 pour 3x.</param>
