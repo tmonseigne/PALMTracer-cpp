@@ -1,6 +1,6 @@
 ///-------------------------------------------------------------------------------------------------
 /// \file TrackAnalysisAdapter.cpp
-/// <summary>Orchestration et sérialisation des analyses demandées par la DLL.</summary>
+/// <summary>Orchestration et sérialisation des quatre tableaux d'analyse pour la DLL.</summary>
 /// \author Thibaut Monseigne (CNRS).
 /// \version 1.3.0.
 /// \date 21/10/2026.
@@ -12,7 +12,6 @@
 #include <array>
 #include <optional>
 #include <span>
-#include <stdexcept>
 
 #include "tracking/TrackAnalysis.hpp"
 #include "tracking/Tracks.hpp"
@@ -53,32 +52,31 @@ void WriteFitRow(double*& output, const size_t id, const fit_results& fits)
 }
 } // namespace
 
-bool AnalyzeTracks(const double* input, double* outputMSD, double* outputInd, double* outputFit, const uint64_t nRow,
-                   const bool isMSD, const bool isInd, const bool is3D,
-                   const double pixelSize, const double timeStep, const uint64_t fitOutput, const double* fitParams)
+bool AnalyzeTracks(const double* input, double* outputMSD, double* outputInstantDiffusion, double* outputInstantSpeed, double* outputFit,
+                   const uint64_t nRow, const bool is3D, const double pixelSize, const double timeStep,
+                   const uint64_t fitLength, const uint64_t lastToExclude)
 {
-	palm_tracer::tracking::Tracks tracks;
-	// Charge XY avec la taille de pixel fournie. Z arrive déjà dans l'unité d'analyse.
+	if ((input == nullptr && nRow != 0) || outputMSD == nullptr || outputInstantDiffusion == nullptr
+	    || outputInstantSpeed == nullptr || outputFit == nullptr) { return false; }
+
+	tracking::Tracks tracks;
 	tracks.LoadTracks(input, nRow, pixelSize);
-	const palm_tracer::tracking::analysis::TrackAnalysis Analysis(static_cast<size_t>(fitParams[0]), is3D, timeStep);
+	const tracking::analysis::TrackAnalysis Analysis(fitLength, is3D, timeStep, lastToExclude);
 	const auto& Tracks = tracks.GetTracks();
 	const auto Results = Analysis.Compute(Tracks);
 
-	const bool WriteFits = fitOutput != 0;
-	// Les sorties désactivées peuvent avoir un tampon nul.
-	if ((isMSD && outputMSD == nullptr) || (isInd && outputInd == nullptr) || (WriteFits && outputFit == nullptr)) {
-		throw std::invalid_argument{"Irregular2dArrayToOutputChecked: `output` nul."};
-	}
 	for (size_t i = 0; i < Results.size(); ++i) {
 		const auto& Result = Results[i];
 		const auto Id      = Tracks[i].id;
-		if (isMSD && !Result.msd.empty()) { WriteAnalysisRow(outputMSD, Id, Result.msd); }
-		if (isInd && !Result.instantDiffusion.empty()) { WriteAnalysisRow(outputInd, Id, Result.instantDiffusion); }
-		if (WriteFits) { WriteFitRow(outputFit, Id, Result.fits); }
+		if (!Result.msd.empty()) { WriteAnalysisRow(outputMSD, Id, Result.msd); }
+		if (!Result.instantDiffusion.empty()) { WriteAnalysisRow(outputInstantDiffusion, Id, Result.instantDiffusion); }
+		if (!Result.instantSpeed.empty()) { WriteAnalysisRow(outputInstantSpeed, Id, Result.instantSpeed); }
+		WriteFitRow(outputFit, Id, Result.fits);
 	}
-	if (isMSD) { *outputMSD = -1.0; }
-	if (isInd) { *outputInd = -1.0; }
-	if (WriteFits) { *outputFit = -1.0; }
+	*outputMSD              = -1.0;
+	*outputInstantDiffusion = -1.0;
+	*outputInstantSpeed     = -1.0;
+	*outputFit              = -1.0;
 	return true;
 }
 } // namespace palm_tracer::cpu
